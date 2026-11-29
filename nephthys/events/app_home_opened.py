@@ -19,6 +19,7 @@ from nephthys.views.home.loading import get_loading_view
 from nephthys.views.home.macros import get_macros_view
 from nephthys.views.home.stats import get_stats_view
 from nephthys.views.home.team_tags import get_team_tags_view
+from nephthys.views.home.unassigned import get_unassigned_tickets_view
 
 
 @dataclass
@@ -91,6 +92,8 @@ async def open_app_home(
                     view = await get_dashboard_view(slack_user=user_id, db_user=user)
                 case AppHomeView.ASSIGNED_TICKETS:
                     view = await get_assigned_tickets_view(user, page=page or 1)
+                case AppHomeView.UNASSIGNED:
+                    view = await get_unassigned_tickets_view(user, page=page or 1)
                 case AppHomeView.TEAM_TAGS:
                     view = await get_team_tags_view(user)
                 case AppHomeView.CATEGORY_TAGS:

@@ -191,6 +191,14 @@ async def handle_assigned_tickets_page(
     page = int(body["actions"][0]["action_id"].rsplit("-", 1)[-1])
     await open_app_home(AppHomeView.ASSIGNED_TICKETS, client, user_id, page=page)
 
+@app.action(re.compile(r"unassigned-queue-page-\d+"))
+async def handle_unassigned_queue_page(
+    ack: AsyncAck, body: Dict[str, Any], client: AsyncWebClient
+):
+    await ack()
+    user_id = body["user"]["id"]
+    page = int(body["actions"][0]["action_id"].rsplit("-", 1)[-1])
+    await open_app_home(AppHomeView.UNASSIGNED, client, user_id, page=page)
 
 @app.event("member_joined_channel")
 async def handle_member_joined_channel(event: Dict[str, Any], client: AsyncWebClient):

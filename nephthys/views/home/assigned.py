@@ -19,13 +19,15 @@ from nephthys.views.home.components.header import get_header_components
 TICKETS_PER_PAGE = 47
 
 
-def pagination_buttons(page: int, total_pages: int) -> Actions:
+def pagination_buttons(
+    page: int, total_pages: int, action_prefix: str = "assigned-tickets-page"
+) -> Actions:
     buttons = Actions()
     for p in range(1, total_pages + 1):
         buttons.add_element(
             Button(
                 text=f"Page {p}",
-                action_id=f"assigned-tickets-page-{p}",
+                action_id=f"{action_prefix}-{p}",
                 style=Button.PRIMARY if p == page else None,
             )
         )
