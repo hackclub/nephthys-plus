@@ -7,7 +7,10 @@ class AppHomeView(Enum):
 
     DASHBOARD = "dashboard", "Dashboard"
     ASSIGNED_TICKETS = "assigned-tickets", "Assigned Tickets"
-    UNASSIGNED = "unassigned", "Unassigned",
+    UNASSIGNED = (
+        "unassigned",
+        "Unassigned",
+    )
     TEAM_TAGS = "team-tags", "Team Tags"
     CATEGORY_TAGS = "category-tags", "Category Tags"
     MY_STATS = "my-stats", "My Stats"

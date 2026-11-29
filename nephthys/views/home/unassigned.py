@@ -15,6 +15,7 @@ from nephthys.views.home.assigned import TICKETS_PER_PAGE
 from nephthys.views.home.components.error_screen import error_screen
 from nephthys.views.home.components.header import get_header_components
 
+
 async def get_unassigned_tickets_view(user: User | None, page: int = 1):
     header = get_header_components(user, AppHomeView.UNASSIGNED)
 
@@ -45,7 +46,7 @@ async def get_unassigned_tickets_view(user: User | None, page: int = 1):
         .limit(TICKETS_PER_PAGE)
         .offset((page - 1) * TICKETS_PER_PAGE)
     )
-    
+
     ticket_blocks = []
     for ticket in tickets:
         unix_ts = int(ticket.created_at.timestamp())
