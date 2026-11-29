@@ -2,7 +2,7 @@ import asyncio
 import logging
 from datetime import datetime
 from datetime import timedelta
-from datetime import timezone
+from datetime import UTC
 
 from slack_sdk.errors import SlackApiError
 
@@ -10,8 +10,6 @@ from nephthys.actions.resolve import resolve
 from nephthys.database.enums import TicketStatus
 from nephthys.database.tables import Ticket
 from nephthys.database.tables import User
-from nephthys.utils.ai import ai_client
-from nephthys.utils.ai import decisions
 from nephthys.utils.env import env
 
 
@@ -28,8 +26,8 @@ async def get_is_stale(ts: str, stale_ticket_days: int, max_retries: int = 3) ->
                 logging.error("No replies found - this should never happen")
                 return False
             return (
-                datetime.now(tz=timezone.utc)
-                - datetime.fromtimestamp(float(last_reply["ts"]), tz=timezone.utc)
+                datetime.now(tz=UTC)
+                - datetime.fromtimestamp(float(last_reply["ts"]), tz=UTC)
             ) > timedelta(days=stale_ticket_days)
         except SlackApiError as e:
             if e.response["error"] == "ratelimited":
@@ -78,66 +76,28 @@ async def get_is_stale(ts: str, stale_ticket_days: int, max_retries: int = 3) ->
     return False
 
 
-STALE_INSTRUCTIONS = (
-    "This support ticket has had no activity for a while. Should it be closed? "
-    "Close it if the question was answered, the poster was redirected to another channel "
-    "or resource (that counts as solved), a helper asked a follow-up and the poster never "
-    "replied, the poster stopped replying or said thanks, or it is spam/test/nonsense/greeting. "
-    "Keep it open ONLY if (a) nobody has replied to a real question yet, or (b) the poster's "
-    "last message is a real question or complaint that no one answered or acted on."
-)
+def poster_unanswered(messages: list[dict], opener_id: str) -> bool:
+    """True if the last human message in the thread is the poster's own, so
+    nobody has answered them yet. Bot messages and thread housekeeping are
+    ignored."""
+    for msg in reversed(messages):
+        if msg.get("bot_id") or not msg.get("user"):
+            continue
+        return msg["user"] == opener_id
+    return False
 
 
-async def jev_should_close(ticket: Ticket) -> bool | None:
-    """Asks Jev whether a stale ticket should be closed. Without AI configured, every
-    stale ticket closes (the old behaviour); on error, it stays open until the next run."""
-    if not ai_client:
-        return True
+async def has_unanswered_poster(ticket: Ticket) -> bool:
     try:
         replies = await env.slack_client.conversations_replies(
-            channel=env.slack_help_channel,
-            ts=ticket.msg_ts,
-            include_all_metadata=True,
-            limit=200,
+            channel=env.slack_help_channel, ts=ticket.msg_ts, limit=1000
         )
-        thread = [
-            {
-                "role": "poster"
-                if m.get("user") == ticket.opened_by.slack_id
-                else "helper"  # macro replies (e.g. ?thread) are posted by the bot
-                if (m.get("metadata") or {}).get("event_type") == "nephthys_macro_reply"
-                else "bot"
-                if m.get("bot_id")
-                else "other",
-                "text": m.get("text") or "",
-            }
-            for m in (replies["messages"] or [])[1:]
-        ]
-        if not any(m["role"] != "bot" for m in thread):
-            return False  # nobody has replied yet, so it isn't solved
-        response = await decisions(
-            model=env.ai_stale_model,
-            state={
-                "question": {"title": ticket.title, "description": ticket.description},
-                "replies": thread,
-            },
-            questions={
-                "close": {
-                    "type": "choice",
-                    "instructions": STALE_INSTRUCTIONS,
-                    "criteria": {
-                        "close": "Close the ticket.",
-                        "keep_open": "Leave it open, the poster still needs help.",
-                    },
-                }
-            },
+        return poster_unanswered(
+            replies.get("messages") or [], ticket.opened_by.slack_id
         )
-        choice = response["answers"]["close"]["choice"]
-        logging.info(f"Jev stale decision ticket={ticket.msg_ts} choice={choice}")
-        return choice == "close"
-    except Exception as e:
-        logging.error(f"Jev stale decision failed ticket={ticket.msg_ts}: {e}")
-        return None
+    except SlackApiError as e:
+        logging.error(f"Failed to read thread for {ticket.msg_ts}: {e!r}")
+        return False
 
 
 async def close_stale_tickets():
@@ -186,10 +146,7 @@ async def close_stale_tickets():
                             f"Skipping stale ticket {ticket.msg_ts}: no assigned or opened user"
                         )
                         continue
-                    should_close = await jev_should_close(ticket)
-                    if should_close is None:
-                        continue
-                    if not should_close:
+                    if await has_unanswered_poster(ticket):
                         if assignee:
                             # The nudge is a new reply, so the ticket isn't stale again
                             # for another stale_ticket_days.

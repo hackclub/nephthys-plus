@@ -13,7 +13,6 @@ from slack_sdk.web.async_client import AsyncWebClient
 from nephthys.database.enums import TicketStatus
 from nephthys.database.tables import Ticket
 from nephthys.database.tables import User
-from nephthys.utils.ai import decisions
 from nephthys.utils.delete_thread import add_thread_to_delete_queue
 from nephthys.utils.env import env
 from nephthys.utils.permissions import can_resolve
@@ -21,26 +20,6 @@ from nephthys.utils.slack_user import get_user_profile
 from nephthys.utils.ticket_methods import delete_message
 from nephthys.utils.ticket_methods import reply_to_ticket
 
-CREDIT_INSTRUCTIONS = (
-    "Pick who gets credit for helping with this ticket. Choose the person who did the "
-    "most to answer or solve the poster's question, judged by the substance of their "
-    "replies, not just how many. Each reply has a 'role': 'poster' is the person who "
-    "asked; everyone else is a helper or a community member, and community members "
-    "are just as eligible as helpers. The poster staying silent, not thanking anyone, "
-    "or leaving the channel does NOT mean nobody helped. Ignore replies that add "
-    "nothing (thanks, +1, chatter). A redirect, link or pointer to the right resource "
-    "(e.g. a form, channel or doc) IS a real answer and deserves credit, even if the "
-    "question was about something other than Hack Club support or the poster never "
-    "replied. If anyone made a genuine attempt to help a real person, pick them."
-)
-# Asked separately from the credit choice: offering "no one" alongside the helpers
-# pulls probability away from real answers, so it is decided here instead.
-JUNK_INSTRUCTIONS = (
-    "Default to genuine. Answer junk ONLY if the original post is itself unmistakably "
-    "a test, spam, gibberish or a joke. Vague, short, off-topic, mistaken-channel, "
-    "advertising, greeting, or poorly worded posts, and posts where a helper replied, "
-    "are genuine."
-)
 # Replies that only manage the thread are not help, so they never count towards credit
 HOUSEKEEPING = re.compile(
     r"^\s*\?\w+\s*$"  # macro commands like ?resolve
@@ -52,10 +31,49 @@ HOUSEKEEPING = re.compile(
     r"|please (thread|keep everything)|thread your messages",
     re.IGNORECASE,
 )
-JUNK_CRITERIA = {
-    "genuine": "Anything a real person posted hoping for an answer or help, however vague, basic, off-topic or badly asked.",
-    "junk": "Unmistakably a test post (e.g. 'test', 'hello test'), spam, gibberish or a joke with no real question.",
-}
+
+
+# A post that is only a test ("test", "hello test", "testing 123") is not a real
+# ticket, so nobody is credited for closing it
+JUNK_POST = re.compile(
+    r"^\W*(hi+|hello|hey)?\W*(this is )?(a )?test(ing)?( post| message| ticket)?( \d+)?\W*$",
+    re.IGNORECASE,
+)
+
+
+# Promotional spam: selling, promo codes and "dm me" bait
+SPAM_POST = re.compile(
+    r"\b(buy now|click here|free (money|robux|vbucks|nitro)|promo code|"
+    r"discount code|earn \$?\d+|make money|dm me for|"
+    r"subscribe to my|check out my (channel|store|shop))\b",
+    re.IGNORECASE,
+)
+VOWELS = set("aeiouy")
+
+
+def _looks_like_gibberish(text: str) -> bool:
+    """Keyboard mashing: a long run of letters with almost no vowels, one
+    character repeated, or no word with a vowel in it."""
+    stripped = re.sub(r"<[^>]+>|:[a-z0-9_+\-]+:|https?://\S+", "", text.lower())
+    words = re.findall(r"[a-z]+", stripped)
+    if not words:
+        return False
+    letters = "".join(words)
+    if len(letters) >= 5 and len(set(letters)) == 1:
+        return True
+    if len(words) > 3 or len(letters) < 5:
+        return False
+    # Short posts where every word is vowel-free or has a long consonant run
+    return all(not (set(w) & VOWELS) or re.search(r"[^aeiouy]{5,}", w) for w in words)
+
+
+def is_junk_post(text: str | None) -> bool:
+    """A test post, spam or keyboard mashing: not a real ticket, so nobody is
+    credited for closing it."""
+    text = text or ""
+    return bool(
+        JUNK_POST.match(text) or SPAM_POST.search(text) or _looks_like_gibberish(text)
+    )
 
 
 async def get_or_create_users(slack_ids: set[str]) -> list[User]:
@@ -107,7 +125,7 @@ async def resolve(
             return
 
     ticket = await Ticket.objects(Ticket.assigned_to, Ticket.opened_by).get(
-        (Ticket.msg_ts == ts)
+        Ticket.msg_ts == ts
     )
     if not ticket:
         raise ValueError(f"Failed to find ticket with ts {ts}")
@@ -122,7 +140,6 @@ async def resolve(
 
     now = datetime.now(UTC)
     credit_user = None
-    jev_decided = False
     ai_failed = False
     thread: list[dict] = []
     candidate: list[User] = []
@@ -167,42 +184,7 @@ async def resolve(
                         else names.get(m["author"], "non-human")
                     )
                 credit_user = candidate[0] if len(candidate) == 1 else None
-                response = await decisions(
-                    model=env.ai_credit_model,
-                    state={
-                        "question": {
-                            "title": ticket.title,
-                            "description": ticket.description,
-                        },
-                        "replies": thread,
-                    },
-                    questions={
-                        "kind": {
-                            "type": "choice",
-                            "instructions": JUNK_INSTRUCTIONS,
-                            "criteria": JUNK_CRITERIA,
-                        },
-                        "credit": {
-                            "type": "choice",
-                            "instructions": CREDIT_INSTRUCTIONS,
-                            "criteria": {
-                                c.slack_id: (
-                                    f"{names[c.slack_id]}: "
-                                    f"{sum(1 for m in thread if m['author'] == c.slack_id)} replies"
-                                )
-                                for c in candidate
-                            },
-                        },
-                    },
-                )
-                choice = response["answers"]["credit"]["choice"]
-                is_junk = response["answers"]["kind"]["choice"] == "junk"
-                credit_user = (
-                    None
-                    if is_junk
-                    else next((c for c in candidate if c.slack_id == choice), None)
-                )
-                jev_decided = True
+                ai_failed = True  # no decision model: use the fallback credit
         except Exception as e:
             logging.error(f"Failed to pick credit user: {e!r}", exc_info=True)
             ai_failed = True
@@ -217,6 +199,9 @@ async def resolve(
             fallback_id = top.id if top else None
         else:
             fallback_id = resolving_user.id
+    if not candidate and is_junk_post(ticket.description):
+        credit_user = None
+        fallback_id = None
     await Ticket.update(
         {
             Ticket.status: TicketStatus.CLOSED,
@@ -262,20 +247,6 @@ async def resolve(
             text=text,
             blocks=[Section(text), actions],
         )
-    if jev_decided and resolving_user.helper:
-        if credit_user is None:
-            note = "Jev :tm: decided that no one gets credit for this one."
-        elif credit_user.slack_id != resolving_user.slack_id:
-            note = f"nice try stealing that ticket, but Jev :tm: decided that <@{credit_user.slack_id}> will get the credit."
-        else:
-            note = None
-        if note:
-            await client.chat_postEphemeral(
-                channel=env.slack_help_channel,
-                thread_ts=ts,
-                user=resolving_user.slack_id,
-                text=note,
-            )
     if add_reaction:
         await client.reactions_add(
             channel=env.slack_help_channel,
