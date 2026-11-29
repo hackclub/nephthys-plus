@@ -20,26 +20,6 @@ from nephthys.utils.slack_user import get_user_profile
 from nephthys.utils.ticket_methods import delete_message
 from nephthys.utils.ticket_methods import reply_to_ticket
 
-CREDIT_INSTRUCTIONS = (
-    "Pick who gets credit for helping with this ticket. Choose the person who did the "
-    "most to answer or solve the poster's question, judged by the substance of their "
-    "replies, not just how many. Each reply has a 'role': 'poster' is the person who "
-    "asked; everyone else is a helper or a community member, and community members "
-    "are just as eligible as helpers. The poster staying silent, not thanking anyone, "
-    "or leaving the channel does NOT mean nobody helped. Ignore replies that add "
-    "nothing (thanks, +1, chatter). A redirect, link or pointer to the right resource "
-    "(e.g. a form, channel or doc) IS a real answer and deserves credit, even if the "
-    "question was about something other than Hack Club support or the poster never "
-    "replied. If anyone made a genuine attempt to help a real person, pick them."
-)
-# Asked separately from the credit choice: offering "no one" alongside the helpers
-# pulls probability away from real answers, so it is decided here instead.
-JUNK_INSTRUCTIONS = (
-    "Default to genuine. Answer junk ONLY if the original post is itself unmistakably "
-    "a test, spam, gibberish or a joke. Vague, short, off-topic, mistaken-channel, "
-    "advertising, greeting, or poorly worded posts, and posts where a helper replied, "
-    "are genuine."
-)
 # Replies that only manage the thread are not help, so they never count towards credit
 HOUSEKEEPING = re.compile(
     r"^\s*\?\w+\s*$"  # macro commands like ?resolve
@@ -51,10 +31,6 @@ HOUSEKEEPING = re.compile(
     r"|please (thread|keep everything)|thread your messages",
     re.IGNORECASE,
 )
-JUNK_CRITERIA = {
-    "genuine": "Anything a real person posted hoping for an answer or help, however vague, basic, off-topic or badly asked.",
-    "junk": "Unmistakably a test post (e.g. 'test', 'hello test'), spam, gibberish or a joke with no real question.",
-}
 
 
 async def get_or_create_users(slack_ids: set[str]) -> list[User]:
@@ -106,7 +82,7 @@ async def resolve(
             return
 
     ticket = await Ticket.objects(Ticket.assigned_to, Ticket.opened_by).get(
-        (Ticket.msg_ts == ts)
+        Ticket.msg_ts == ts
     )
     if not ticket:
         raise ValueError(f"Failed to find ticket with ts {ts}")
@@ -121,7 +97,6 @@ async def resolve(
 
     now = datetime.now(UTC)
     credit_user = None
-    jev_decided = False
     ai_failed = False
     thread: list[dict] = []
     candidate: list[User] = []
@@ -226,20 +201,6 @@ async def resolve(
             text=text,
             blocks=[Section(text), actions],
         )
-    if jev_decided and resolving_user.helper:
-        if credit_user is None:
-            note = "Jev :tm: decided that no one gets credit for this one."
-        elif credit_user.slack_id != resolving_user.slack_id:
-            note = f"nice try stealing that ticket, but Jev :tm: decided that <@{credit_user.slack_id}> will get the credit."
-        else:
-            note = None
-        if note:
-            await client.chat_postEphemeral(
-                channel=env.slack_help_channel,
-                thread_ts=ts,
-                user=resolving_user.slack_id,
-                text=note,
-            )
     if add_reaction:
         await client.reactions_add(
             channel=env.slack_help_channel,

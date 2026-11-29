@@ -2,7 +2,7 @@ import asyncio
 import logging
 from datetime import datetime
 from datetime import timedelta
-from datetime import timezone
+from datetime import UTC
 
 from slack_sdk.errors import SlackApiError
 
@@ -26,8 +26,8 @@ async def get_is_stale(ts: str, stale_ticket_days: int, max_retries: int = 3) ->
                 logging.error("No replies found - this should never happen")
                 return False
             return (
-                datetime.now(tz=timezone.utc)
-                - datetime.fromtimestamp(float(last_reply["ts"]), tz=timezone.utc)
+                datetime.now(tz=UTC)
+                - datetime.fromtimestamp(float(last_reply["ts"]), tz=UTC)
             ) > timedelta(days=stale_ticket_days)
         except SlackApiError as e:
             if e.response["error"] == "ratelimited":
@@ -76,22 +76,6 @@ async def get_is_stale(ts: str, stale_ticket_days: int, max_retries: int = 3) ->
     return False
 
 
-STALE_INSTRUCTIONS = (
-    "This support ticket has had no activity for a while. Should it be closed? "
-    "Close it if the question was answered, the poster was redirected to another channel "
-    "or resource (that counts as solved), a helper asked a follow-up and the poster never "
-    "replied, the poster stopped replying or said thanks, or it is spam/test/nonsense/greeting. "
-    "Keep it open ONLY if (a) nobody has replied to a real question yet, or (b) the poster's "
-    "last message is a real question or complaint that no one answered or acted on."
-)
-
-
-async def jev_should_close(ticket: Ticket) -> bool | None:
-    """Stale auto-close needs a decision model, which is no longer used. Tickets stay
-    open (None) rather than being closed without a check."""
-    return None
-
-
 async def close_stale_tickets():
     """
     Closes tickets that have been inactive for more than the configured number of days,
@@ -137,19 +121,6 @@ async def close_stale_tickets():
                         logging.warning(
                             f"Skipping stale ticket {ticket.msg_ts}: no assigned or opened user"
                         )
-                        continue
-                    should_close = await jev_should_close(ticket)
-                    if should_close is None:
-                        continue
-                    if not should_close:
-                        if assignee:
-                            # The nudge is a new reply, so the ticket isn't stale again
-                            # for another stale_ticket_days.
-                            await env.slack_client.chat_postMessage(
-                                channel=env.slack_help_channel,
-                                thread_ts=ticket.msg_ts,
-                                text=f":rac_nooo: <@{assignee.slack_id}> this ticket is still open",
-                            )
                         continue
                     try:
                         await resolve(
