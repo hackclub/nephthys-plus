@@ -105,10 +105,7 @@ async def handle_message_metadata_posted(event: Dict[str, Any], client: AsyncWeb
 async def handle_mark_resolved_button(
     ack: AsyncAck, body: Dict[str, Any], client: AsyncWebClient
 ):
-    await ack()
-    value = body["actions"][0]["value"]
-    resolver = body["user"]["id"]
-    await resolve(value, resolver, client)
+    await resolve_button_callback(ack, body, client)
 
 
 @app.action("ask_ai")
