@@ -29,7 +29,6 @@ from nephthys.utils.ai import provider_routing
 from nephthys.utils.attachments import attachment_parts
 from nephthys.utils.auto_reply import matches_slack_id_question
 from nephthys.utils.env import env
-from nephthys.utils.env import get_environ_bool
 from nephthys.utils.faq import event_suggestion
 from nephthys.utils.faq import faq_link_label
 from nephthys.utils.faq import faq_section_url
@@ -38,7 +37,6 @@ from nephthys.utils.flaron import is_not_identity_verified
 from nephthys.utils.local_category import local_category_name
 from nephthys.utils.performance import perf_timer
 from nephthys.utils.promote import maybe_promote
-from nephthys.utils.regex_replies import matches_hackatime
 from nephthys.utils.slack_user import get_user_profile
 from nephthys.utils.stats import average_wait_minutes
 from nephthys.utils.stats import format_wait
@@ -78,13 +76,6 @@ AI_TOKENS = Counter(
     "nephthys_ai_tokens_total",
     "Number of tokens used for AI requests",
     ["task", "type", "model"],
-)
-
-
-HACKATIME_CATEGORY = "Hackatime / coding tools"
-HACKATIME_REDIRECT = (
-    "Hi {user}, could you ask that question in <#C0AFG0XGGMP>? :rac_cute:\n\n"
-    "You'll get better help for this Hackatime-specific question there!"
 )
 
 
@@ -363,19 +354,6 @@ async def handle_new_question(
     if category_tag:
         ticket.category_tag = category_tag
     await ticket.save()
-
-    is_hackatime = matches_hackatime(text) or (
-        category_tag is not None and category_tag.name == HACKATIME_CATEGORY
-    )
-    if is_hackatime and get_environ_bool("HACKATIME_CATEGORY_REDIRECT", default=False):
-        try:
-            await reply_to_ticket(
-                ticket=ticket,
-                client=client,
-                text=HACKATIME_REDIRECT.format(user=f"<@{author_id}>"),
-            )
-        except (SlackApiError, ThreadGoneError) as e:
-            logging.warning(f"Failed to send Hackatime redirect: {e}")
 
     team_tag = await generate_team_tag(text)
     if team_tag:
