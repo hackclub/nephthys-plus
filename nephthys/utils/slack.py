@@ -57,6 +57,9 @@ from nephthys.utils.performance import perf_timer
 from nephthys.utils.ticket_methods import get_question_message_link
 from nephthys.views.home import AppHomeView
 
+from nephthys.actions.resolve_confirm import resolve_button_callback
+from nephthys.actions.resolve_confirm import resolve_confirm_view_callback
+
 app = AsyncApp(token=env.slack_bot_token, signing_secret=env.slack_signing_secret)
 
 
@@ -447,3 +450,9 @@ async def anchor_propose_form(
     ack: AsyncAck, body: Dict[str, Any], client: AsyncWebClient
 ):
     await propose_anchor_view_callback(ack, body, client)
+
+
+# adding resolve confrimation
+@app.view("resolve_confirm")
+async def resolve_confirm(ack, body, client):
+    await resolve_confirm_view_callback(ack, body, client)
