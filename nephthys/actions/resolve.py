@@ -41,8 +41,39 @@ JUNK_POST = re.compile(
 )
 
 
+# Promotional spam: selling, promo codes and "dm me" bait
+SPAM_POST = re.compile(
+    r"\b(buy now|click here|free (money|robux|vbucks|nitro)|promo code|"
+    r"discount code|earn \$?\d+|make money|dm me for|"
+    r"subscribe to my|check out my (channel|store|shop))\b",
+    re.IGNORECASE,
+)
+VOWELS = set("aeiouy")
+
+
+def _looks_like_gibberish(text: str) -> bool:
+    """Keyboard mashing: a long run of letters with almost no vowels, one
+    character repeated, or no word with a vowel in it."""
+    stripped = re.sub(r"<[^>]+>|:[a-z0-9_+\-]+:|https?://\S+", "", text.lower())
+    words = re.findall(r"[a-z]+", stripped)
+    if not words:
+        return False
+    letters = "".join(words)
+    if len(letters) >= 5 and len(set(letters)) == 1:
+        return True
+    if len(words) > 3 or len(letters) < 5:
+        return False
+    # Short posts where every word is vowel-free or has a long consonant run
+    return all(not (set(w) & VOWELS) or re.search(r"[^aeiouy]{5,}", w) for w in words)
+
+
 def is_junk_post(text: str | None) -> bool:
-    return bool(JUNK_POST.match(text or ""))
+    """A test post, spam or keyboard mashing: not a real ticket, so nobody is
+    credited for closing it."""
+    text = text or ""
+    return bool(
+        JUNK_POST.match(text) or SPAM_POST.search(text) or _looks_like_gibberish(text)
+    )
 
 
 async def get_or_create_users(slack_ids: set[str]) -> list[User]:
