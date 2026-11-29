@@ -33,6 +33,18 @@ HOUSEKEEPING = re.compile(
 )
 
 
+# A post that is only a test ("test", "hello test", "testing 123") is not a real
+# ticket, so nobody is credited for closing it
+JUNK_POST = re.compile(
+    r"^\W*(hi+|hello|hey)?\W*(this is )?(a )?test(ing)?( post| message| ticket)?( \d+)?\W*$",
+    re.IGNORECASE,
+)
+
+
+def is_junk_post(text: str | None) -> bool:
+    return bool(JUNK_POST.match(text or ""))
+
+
 async def get_or_create_users(slack_ids: set[str]) -> list[User]:
     users = []
     for slack_id in slack_ids:
@@ -156,6 +168,9 @@ async def resolve(
             fallback_id = top.id if top else None
         else:
             fallback_id = resolving_user.id
+    if not candidate and is_junk_post(ticket.description):
+        credit_user = None
+        fallback_id = None
     await Ticket.update(
         {
             Ticket.status: TicketStatus.CLOSED,
