@@ -24,6 +24,7 @@ async def resolve_confirm_view_callback(
         )
     await resolve(ts, slack_id, client)
 
+
 async def resolve_button_callback(
     ack: AsyncAck, body: Dict[str, Any], client: AsyncWebClient
 ) -> None:
