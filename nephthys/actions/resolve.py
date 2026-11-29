@@ -43,28 +43,45 @@ JUNK_POST = re.compile(
 
 # Promotional spam: selling, promo codes and "dm me" bait
 SPAM_POST = re.compile(
-    r"\b(buy now|click here|free (money|robux|vbucks|nitro)|promo code|"
-    r"discount code|earn \$?\d+|make money|dm me for|"
+    r"\b(buy now|click here|free (money|robux|vbucks|nitro)|use (my )?(promo|discount) code|"
+    r"earn \$?\d+|make money|dm me for|"
     r"subscribe to my|check out my (channel|store|shop))\b",
     re.IGNORECASE,
 )
 VOWELS = set("aeiouy")
+KEY_ROWS = ("qwertyuiop", "asdfghjkl", "zxcvbnm")
+KEYS = KEY_ROWS + tuple(r[::-1] for r in KEY_ROWS)
+# Real words with no vowels, so a short post made of them is not mashing
+VOWELLESS_OK = {
+    "css", "html", "npm", "pnpm", "sql", "php", "xml", "tsx", "jsx", "cdn", "dns",
+    "vps", "gpt", "hmm", "shh", "wtf", "lmk", "idk", "pls", "plz", "tbh", "smh",
+    "ngl", "nvm", "btw", "thx", "tmrw", "rpm", "cmd", "pwd", "ssh", "ssl", "tls",
+    "gh", "js", "ts", "ls", "cd", "rm", "brr", "mhm", "pfft", "psst", "sts", "nth",
+}  # fmt: skip
+
+
+def _mashed_word(word: str) -> bool:
+    """A single word that looks typed at random: a run of keys on one keyboard
+    row, one letter repeated, a long run of consonants, or no vowels."""
+    if word in VOWELLESS_OK:
+        return False
+    if len(word) >= 3 and len(set(word)) == 1:
+        return True
+    if len(word) >= 4 and any(word in row for row in KEYS):
+        return True
+    if any(row[i : i + 5] in word for row in KEYS for i in range(len(row) - 4)):
+        return True
+    if re.search(r"[^aeiouy]{5,}", word):
+        return True
+    return len(word) >= 3 and not (set(word) & VOWELS)
 
 
 def _looks_like_gibberish(text: str) -> bool:
-    """Keyboard mashing: a long run of letters with almost no vowels, one
-    character repeated, or no word with a vowel in it."""
+    """Keyboard mashing: a short post where every word looks typed at random."""
     stripped = re.sub(r"<[^>]+>|:[a-z0-9_+\-]+:|https?://\S+", "", text.lower())
     words = re.findall(r"[a-z]+", stripped)
-    if not words:
-        return False
-    letters = "".join(words)
-    if len(letters) >= 5 and len(set(letters)) == 1:
-        return True
-    if len(words) > 3 or len(letters) < 5:
-        return False
-    # Short posts where every word is vowel-free or has a long consonant run
-    return all(not (set(w) & VOWELS) or re.search(r"[^aeiouy]{5,}", w) for w in words)
+    words = [w for w in words if len(w) >= 2]
+    return 0 < len(words) <= 6 and all(_mashed_word(w) for w in words)
 
 
 def is_junk_post(text: str | None) -> bool:
