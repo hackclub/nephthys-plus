@@ -32,7 +32,8 @@ from nephthys.actions.manage_macros import macro_form_view_callback
 from nephthys.actions.manage_macros import open_add_macro_modal
 from nephthys.actions.manage_macros import open_edit_macro_modal
 from nephthys.actions.reopen import reopen
-from nephthys.actions.resolve import resolve
+from nephthys.actions.resolve_confirm import resolve_button_callback
+from nephthys.actions.resolve_confirm import resolve_confirm_view_callback
 from nephthys.actions.tag_subscribe import tag_subscribe_callback
 from nephthys.database.enums import FeedbackRating
 from nephthys.database.tables import Feedback
@@ -102,10 +103,7 @@ async def handle_message_metadata_posted(event: Dict[str, Any], client: AsyncWeb
 async def handle_mark_resolved_button(
     ack: AsyncAck, body: Dict[str, Any], client: AsyncWebClient
 ):
-    await ack()
-    value = body["actions"][0]["value"]
-    resolver = body["user"]["id"]
-    await resolve(value, resolver, client)
+    await resolve_button_callback(ack, body, client)
 
 
 @app.action("ask_ai")
@@ -447,3 +445,9 @@ async def anchor_propose_form(
     ack: AsyncAck, body: Dict[str, Any], client: AsyncWebClient
 ):
     await propose_anchor_view_callback(ack, body, client)
+
+
+# adding resolve confrimation
+@app.view("resolve_confirm")
+async def resolve_confirm(ack, body, client):
+    await resolve_confirm_view_callback(ack, body, client)

@@ -36,6 +36,9 @@ class User(Table, tablename="User"):
     team_tag_subscriptions = M2M(table_ref("UserTagSubscription"))
 
     created_at = Timestamptz(default=TimestamptzNow(), db_column_name="createdAt")
+    skip_resolve_confirm = Boolean(
+        default=False, db_column_name="skipResolveConfirm"
+    )  # for resolve confirmation skip
 
 
 class Ticket(Table, tablename="Ticket"):
