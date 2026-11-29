@@ -76,6 +76,30 @@ async def get_is_stale(ts: str, stale_ticket_days: int, max_retries: int = 3) ->
     return False
 
 
+def poster_unanswered(messages: list[dict], opener_id: str) -> bool:
+    """True if the last human message in the thread is the poster's own, so
+    nobody has answered them yet. Bot messages and thread housekeeping are
+    ignored."""
+    for msg in reversed(messages):
+        if msg.get("bot_id") or not msg.get("user"):
+            continue
+        return msg["user"] == opener_id
+    return False
+
+
+async def has_unanswered_poster(ticket: Ticket) -> bool:
+    try:
+        replies = await env.slack_client.conversations_replies(
+            channel=env.slack_help_channel, ts=ticket.msg_ts, limit=1000
+        )
+        return poster_unanswered(
+            replies.get("messages") or [], ticket.opened_by.slack_id
+        )
+    except SlackApiError as e:
+        logging.error(f"Failed to read thread for {ticket.msg_ts}: {e!r}")
+        return False
+
+
 async def close_stale_tickets():
     """
     Closes tickets that have been inactive for more than the configured number of days,
@@ -121,6 +145,16 @@ async def close_stale_tickets():
                         logging.warning(
                             f"Skipping stale ticket {ticket.msg_ts}: no assigned or opened user"
                         )
+                        continue
+                    if await has_unanswered_poster(ticket):
+                        if assignee:
+                            # The nudge is a new reply, so the ticket isn't stale again
+                            # for another stale_ticket_days.
+                            await env.slack_client.chat_postMessage(
+                                channel=env.slack_help_channel,
+                                thread_ts=ticket.msg_ts,
+                                text=f":rac_nooo: <@{assignee.slack_id}> this ticket is still open",
+                            )
                         continue
                     try:
                         await resolve(
