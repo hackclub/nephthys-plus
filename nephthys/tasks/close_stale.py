@@ -10,8 +10,6 @@ from nephthys.actions.resolve import resolve
 from nephthys.database.enums import TicketStatus
 from nephthys.database.tables import Ticket
 from nephthys.database.tables import User
-from nephthys.utils.ai import ai_client
-from nephthys.utils.ai import decisions
 from nephthys.utils.env import env
 
 
@@ -89,55 +87,9 @@ STALE_INSTRUCTIONS = (
 
 
 async def jev_should_close(ticket: Ticket) -> bool | None:
-    """Asks Jev whether a stale ticket should be closed. Without AI configured, every
-    stale ticket closes (the old behaviour); on error, it stays open until the next run."""
-    if not ai_client:
-        return True
-    try:
-        replies = await env.slack_client.conversations_replies(
-            channel=env.slack_help_channel,
-            ts=ticket.msg_ts,
-            include_all_metadata=True,
-            limit=200,
-        )
-        thread = [
-            {
-                "role": "poster"
-                if m.get("user") == ticket.opened_by.slack_id
-                else "helper"  # macro replies (e.g. ?thread) are posted by the bot
-                if (m.get("metadata") or {}).get("event_type") == "nephthys_macro_reply"
-                else "bot"
-                if m.get("bot_id")
-                else "other",
-                "text": m.get("text") or "",
-            }
-            for m in (replies["messages"] or [])[1:]
-        ]
-        if not any(m["role"] != "bot" for m in thread):
-            return False  # nobody has replied yet, so it isn't solved
-        response = await decisions(
-            model=env.ai_stale_model,
-            state={
-                "question": {"title": ticket.title, "description": ticket.description},
-                "replies": thread,
-            },
-            questions={
-                "close": {
-                    "type": "choice",
-                    "instructions": STALE_INSTRUCTIONS,
-                    "criteria": {
-                        "close": "Close the ticket.",
-                        "keep_open": "Leave it open, the poster still needs help.",
-                    },
-                }
-            },
-        )
-        choice = response["answers"]["close"]["choice"]
-        logging.info(f"Jev stale decision ticket={ticket.msg_ts} choice={choice}")
-        return choice == "close"
-    except Exception as e:
-        logging.error(f"Jev stale decision failed ticket={ticket.msg_ts}: {e}")
-        return None
+    """Stale auto-close needs a decision model, which is no longer used. Tickets stay
+    open (None) rather than being closed without a check."""
+    return None
 
 
 async def close_stale_tickets():

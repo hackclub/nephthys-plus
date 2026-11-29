@@ -13,7 +13,6 @@ from slack_sdk.web.async_client import AsyncWebClient
 from nephthys.database.enums import TicketStatus
 from nephthys.database.tables import Ticket
 from nephthys.database.tables import User
-from nephthys.utils.ai import decisions
 from nephthys.utils.delete_thread import add_thread_to_delete_queue
 from nephthys.utils.env import env
 from nephthys.utils.permissions import can_resolve
@@ -167,42 +166,7 @@ async def resolve(
                         else names.get(m["author"], "non-human")
                     )
                 credit_user = candidate[0] if len(candidate) == 1 else None
-                response = await decisions(
-                    model=env.ai_credit_model,
-                    state={
-                        "question": {
-                            "title": ticket.title,
-                            "description": ticket.description,
-                        },
-                        "replies": thread,
-                    },
-                    questions={
-                        "kind": {
-                            "type": "choice",
-                            "instructions": JUNK_INSTRUCTIONS,
-                            "criteria": JUNK_CRITERIA,
-                        },
-                        "credit": {
-                            "type": "choice",
-                            "instructions": CREDIT_INSTRUCTIONS,
-                            "criteria": {
-                                c.slack_id: (
-                                    f"{names[c.slack_id]}: "
-                                    f"{sum(1 for m in thread if m['author'] == c.slack_id)} replies"
-                                )
-                                for c in candidate
-                            },
-                        },
-                    },
-                )
-                choice = response["answers"]["credit"]["choice"]
-                is_junk = response["answers"]["kind"]["choice"] == "junk"
-                credit_user = (
-                    None
-                    if is_junk
-                    else next((c for c in candidate if c.slack_id == choice), None)
-                )
-                jev_decided = True
+                ai_failed = True  # no decision model: use the fallback credit
         except Exception as e:
             logging.error(f"Failed to pick credit user: {e!r}", exc_info=True)
             ai_failed = True

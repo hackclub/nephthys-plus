@@ -3,16 +3,11 @@ import re
 from html.parser import HTMLParser
 from typing import NamedTuple
 
-from httpx import HTTPStatusError
 from pydantic import BaseModel
 from slack_sdk.web.async_client import AsyncWebClient
 
-from nephthys.utils.ai import ai_client
-from nephthys.utils.ai import ChoiceQuestion
-from nephthys.utils.ai import decisions
-from nephthys.utils.ai import DecisionsResponse
-from nephthys.utils.ai import StructuredGuidance
 from nephthys.utils.env import env
+from nephthys.utils.local_faq import local_faq_question
 
 NO_MATCH = "none"
 # "Event name #C123" on one line, or just "#C123" on the line after the name
@@ -288,36 +283,86 @@ def event_suggestion(event: EventChannel) -> str:
     )
 
 
-def _confident_choice[T](
-    response: DecisionsResponse,
-    key: str,
-    options: dict[str, T],
-    text: str,
-    require_confidence: bool = False,
-) -> T | None:
-    """The option the AI picked for `key`, unless it said none or wasn't confident."""
-    answer = response["answers"].get(key)
-    if not answer or answer["type"] != "choice":
-        logging.error(
-            f'AI response is missing {key} answer for text="{text}" response="{response}"'
-        )
-        return None
-    choice = answer["choice"]
-    confidence = answer.get("confidence")
-    if confidence is None:
-        confidence = answer.get("probabilities", {}).get(choice)
-    if confidence is None and not require_confidence:
-        logging.warning(
-            f"{key} match has no confidence, using it anyway choice={choice!r}"
-        )
-    logging.info(f"{key} match choice={choice!r} confidence={confidence}")
-    if choice == NO_MATCH:
-        return None
-    if confidence is None and require_confidence:
-        return None
-    if confidence is not None and confidence < env.ai_faq_min_confidence:
-        return None
-    return options.get(choice)
+_STOPWORDS = {
+    "about",
+    "after",
+    "again",
+    "also",
+    "because",
+    "before",
+    "could",
+    "does",
+    "doing",
+    "from",
+    "have",
+    "how",
+    "into",
+    "just",
+    "like",
+    "need",
+    "some",
+    "that",
+    "their",
+    "them",
+    "then",
+    "there",
+    "these",
+    "this",
+    "those",
+    "what",
+    "when",
+    "where",
+    "which",
+    "while",
+    "with",
+    "would",
+    "your",
+    "you're",
+    "dont",
+    "cant",
+    "want",
+    "help",
+    "know",
+}
+
+
+def _words(text: str) -> set[str]:
+    return set(re.findall(r"[a-z0-9']+", text.lower()))
+
+
+def _regex_entry(text: str, entries: list[FaqEntry]) -> FaqEntry | None:
+    """The FAQ entry whose key words appear in the message: at least half of its
+    words (and at least two). Ties and no match return None."""
+    tokens = _words(text)
+    best: list[FaqEntry] = []
+    best_hits = 0
+    for entry in entries:
+        if entry is events_entry():
+            continue
+        keys = {
+            w for w in _words(entry.question) if len(w) >= 4 and w not in _STOPWORDS
+        }
+        if len(keys) < 2:
+            continue
+        hits = len(keys & tokens)
+        if hits < max(2, (len(keys) + 1) // 2):
+            continue
+        if hits > best_hits:
+            best, best_hits = [entry], hits
+        elif hits == best_hits:
+            best.append(entry)
+    return best[0] if len(best) == 1 else None
+
+
+def _regex_event(text: str, events: list[EventChannel]) -> EventChannel | None:
+    """The one event whose name is mentioned in the message, if exactly one is."""
+    lowered = text.lower()
+    found = [
+        e
+        for e in events
+        if re.search(rf"(?<![a-z0-9]){re.escape(e.name.lower())}(?![a-z0-9])", lowered)
+    ]
+    return found[0] if len(found) == 1 else None
 
 
 async def match_faq(text: str, not_identity_verified: bool = False) -> FaqMatch:
@@ -331,76 +376,15 @@ async def match_faq(text: str, not_identity_verified: bool = False) -> FaqMatch:
     beats the generic "support for events" entry. Returns an empty match if
     nothing is confident enough."""
     entries = faq_entries
-    if not entries or not ai_client or not text.strip():
+    if not entries or not text.strip():
         return FaqMatch()
 
-    program = env.transcript.program_name
-    criteria: dict[str, StructuredGuidance | None] = {
-        entry.question: entry.answer for entry in entries
-    }
-    criteria[NO_MATCH] = (
-        "None of the FAQ entries clearly answer this message, "
-        "or the message is about a personal/account-specific issue that needs a human."
-    )
-
-    state: dict = {"message": {"message_content": text}}
-    instructions = f"A participant in {program} sent this support message. Which FAQ entry directly answers their question?"
-    if not_identity_verified:
-        state["user"] = {"identity_verified": False}
-        instructions += (
-            " The sender has not been identity verified; take that into account "
-            "where the right answer depends on it."
-        )
-
-    questions: dict[str, ChoiceQuestion] = {
-        "faq": {"type": "choice", "instructions": instructions, "criteria": criteria}
-    }
     events = event_channels()
-    if events:
-        event_criteria: dict[str, StructuredGuidance | None] = {
-            event.name: f"The message is about {event.name}." for event in events
-        }
-        event_criteria[NO_MATCH] = (
-            "The message is a general question, is about several events, "
-            "or it is not clear which one it is about."
-        )
-        questions["event"] = {
-            "type": "choice",
-            "instructions": (
-                f"A participant in {program} sent this support message. If it is "
-                "clearly about one specific event or program (named, or an obvious "
-                "reference to it), choose that event so they can be pointed to its "
-                "own help channel."
-            ),
-            "criteria": event_criteria,
-        }
-
-    model = env.ai_faq_model
-    try:
-        response = await decisions(model=model, state=state, questions=questions)
-    except HTTPStatusError as e:
-        logging.error(
-            f'Failed to match FAQ text="{text}" error="{e}" response="{e.response.text[:200]}"'
-        )
-        return FaqMatch()
-    except Exception as e:
-        logging.error(f'Failed to match FAQ text="{text}" error="{e}"', exc_info=True)
-        return FaqMatch()
-
-    entry = _confident_choice(
-        response, "faq", {entry.question: entry for entry in entries}, text
+    question = await local_faq_question(text)
+    entry = (
+        next((e for e in entries if e.question == question), None) if question else None
     )
-    event = (
-        _confident_choice(
-            response,
-            "event",
-            {event.name: event for event in events},
-            text,
-            require_confidence=True,
-        )
-        if events
-        else None
-    )
+    event = _regex_event(text, events) if events else None
     if event and (entry is None or entry is events_entry()):
         return FaqMatch(event=event)
     return FaqMatch(entry=entry)
