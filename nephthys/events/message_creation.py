@@ -40,6 +40,7 @@ from nephthys.utils.flaron import is_not_identity_verified
 from nephthys.utils.local_category import local_category_name
 from nephthys.utils.performance import perf_timer
 from nephthys.utils.promote import maybe_promote
+from nephthys.utils.regex_replies import matches_hackatime
 from nephthys.utils.slack_user import get_user_profile
 from nephthys.utils.stats import average_wait_minutes
 from nephthys.utils.stats import format_wait
@@ -365,11 +366,10 @@ async def handle_new_question(
         ticket.category_tag = category_tag
     await ticket.save()
 
-    if (
-        category_tag
-        and category_tag.name == HACKATIME_CATEGORY
-        and get_environ_bool("HACKATIME_CATEGORY_REDIRECT", default=False)
-    ):
+    is_hackatime = matches_hackatime(text) or (
+        category_tag is not None and category_tag.name == HACKATIME_CATEGORY
+    )
+    if is_hackatime and get_environ_bool("HACKATIME_CATEGORY_REDIRECT", default=False):
         try:
             await reply_to_ticket(
                 ticket=ticket,
