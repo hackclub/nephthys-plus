@@ -8,7 +8,7 @@ from nephthys.views.home.components.header import get_header
 
 
 async def get_team_tags_view(user: User | None) -> dict:
-    header = get_header(user, AppHomeView.TEAM_TAGS)
+    header = get_header(user, AppHomeView.TAGS)
     is_admin = bool(user and user.admin)
     is_helper = bool(user and user.helper)
     tags = await TeamTag.objects()

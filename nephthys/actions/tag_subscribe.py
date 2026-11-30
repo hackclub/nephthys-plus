@@ -41,4 +41,4 @@ async def tag_subscribe_callback(
         sub = UserTagSubscription(user=user.id, tag=int(tag_id))
         await sub.save()
 
-    await open_app_home(AppHomeView.TEAM_TAGS, client, slack_id)
+    await open_app_home(AppHomeView.TAGS, client, slack_id)

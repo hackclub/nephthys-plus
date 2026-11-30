@@ -11,15 +11,13 @@ from nephthys.database.tables import User
 from nephthys.utils.performance import perf_timer
 from nephthys.views.home import AppHomeView
 from nephthys.views.home.anchor import get_anchor_view
-from nephthys.views.home.assigned import get_assigned_tickets_view
-from nephthys.views.home.category_tags import get_category_tags_view
 from nephthys.views.home.dashboard import get_dashboard_view
 from nephthys.views.home.error import get_error_view
 from nephthys.views.home.loading import get_loading_view
 from nephthys.views.home.macros import get_macros_view
+from nephthys.views.home.open_tickets import get_open_tickets_view
 from nephthys.views.home.stats import get_stats_view
-from nephthys.views.home.team_tags import get_team_tags_view
-from nephthys.views.home.unassigned import get_unassigned_tickets_view
+from nephthys.views.home.tags import get_tags_view
 
 
 @dataclass
@@ -90,14 +88,10 @@ async def open_app_home(
             match home_type:
                 case AppHomeView.DASHBOARD:
                     view = await get_dashboard_view(slack_user=user_id, db_user=user)
-                case AppHomeView.ASSIGNED_TICKETS:
-                    view = await get_assigned_tickets_view(user, page=page or 1)
-                case AppHomeView.UNASSIGNED:
-                    view = await get_unassigned_tickets_view(user, page=page or 1)
-                case AppHomeView.TEAM_TAGS:
-                    view = await get_team_tags_view(user)
-                case AppHomeView.CATEGORY_TAGS:
-                    view = await get_category_tags_view(user)
+                case AppHomeView.OPEN_TICKETS:
+                    view = await get_open_tickets_view(user, page=page or 1)
+                case AppHomeView.TAGS:
+                    view = await get_tags_view(user)
                 case AppHomeView.MY_STATS:
                     view = await get_stats_view(user)
                 case AppHomeView.MACROS:

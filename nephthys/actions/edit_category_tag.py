@@ -95,4 +95,4 @@ async def edit_category_tag_view_callback(
 
     await ack()
 
-    await open_app_home(AppHomeView.CATEGORY_TAGS, client, user_id)
+    await open_app_home(AppHomeView.TAGS, client, user_id)

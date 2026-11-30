@@ -14,7 +14,7 @@ from nephthys.views.home.components.header import get_header_components
 async def get_category_tags_view(user: User | None) -> dict:
     is_admin = bool(user and user.admin)
 
-    header = get_header_components(user, AppHomeView.CATEGORY_TAGS)
+    header = get_header_components(user, AppHomeView.TAGS)
 
     if not is_admin:
         return Home(

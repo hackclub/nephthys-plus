@@ -63,7 +63,7 @@ Helpers can see more detailed stats at any time on the app home for the bot!
 
 ### Assigned Tickets
 
-When you send a message in a help thread, that thread is assigned to you and it is up to you to resolve it. You can see a list of threads waiting for you on the app home - just select the Assigned Tickets tab at the top
+When you send a message in a help thread, that thread is assigned to you and it is up to you to resolve it. You can see a list of threads waiting for you on the app home - just select the Open Tickets tab at the top (it shows who each one is assigned to)
 
 ## Prerequisites
 

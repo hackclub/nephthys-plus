@@ -28,7 +28,7 @@ async def create_team_tag_view_callback(
     tag = TeamTag(name=name)
     await tag.save()
 
-    await open_app_home(AppHomeView.TEAM_TAGS, client, user_id)
+    await open_app_home(AppHomeView.TAGS, client, user_id)
 
 
 async def create_team_tag_btn_callback(

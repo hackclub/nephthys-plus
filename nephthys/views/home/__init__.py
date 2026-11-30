@@ -6,10 +6,8 @@ class AppHomeView(Enum):
     label: str
 
     DASHBOARD = "dashboard", "Dashboard"
-    ASSIGNED_TICKETS = "assigned-tickets", "Assigned Tickets"
-    UNASSIGNED = "unassigned", "Unassigned"
-    TEAM_TAGS = "team-tags", "Team Tags"
-    CATEGORY_TAGS = "category-tags", "Category Tags"
+    OPEN_TICKETS = "open-tickets", "Open Tickets"
+    TAGS = "tags", "Tags"
     MY_STATS = "my-stats", "My Stats"
     MACROS = "macros", "Macros"
     ANCHOR = "anchor", "Anchor"
