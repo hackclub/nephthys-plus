@@ -115,12 +115,21 @@ class Environment:
         self.ai_title_model = os.environ.get(
             "AI_TITLE_MODEL", "anthropic/claude-haiku-5.5"
         )
+        self.ai_category_model = os.environ.get("AI_CATEGORY_MODEL", "jev-latest")
+        self.ai_credit_model = os.environ.get("AI_CREDIT_MODEL", "jev-latest")
+        self.ai_stale_model = os.environ.get("AI_STALE_MODEL", "jev-latest")
+        self.decision_backend = os.environ.get("DECISION_BACKEND", "jev").lower()
         self.ai_help_model = os.environ.get(
             "AI_HELP_MODEL", "anthropic/claude-haiku-5.5"
         )
         self.ai_help_min_tickets = int(os.environ.get("AI_HELP_MIN_TICKETS", "4"))
         # Set to false to stop AI from picking category tags for new tickets
         self.ai_category_tagging = get_environ_bool("AI_CATEGORY_TAGGING", default=True)
+        self.ai_faq_model = os.environ.get("AI_FAQ_MODEL", self.ai_category_model)
+        # Only link an FAQ entry when the model is at least this confident
+        self.ai_faq_min_confidence = float(
+            os.environ.get("AI_FAQ_MIN_CONFIDENCE", "0.6")
+        )
 
         self.otel_logs_url = os.environ.get("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT")
         self.otel_service_name = os.environ.get("OTEL_SERVICE_NAME", "nephthys")

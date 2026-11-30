@@ -3,6 +3,7 @@ from datetime import datetime
 from datetime import UTC
 from typing import Any
 
+from httpx import HTTPStatusError
 from openai import OpenAIError
 from openai.types.chat import ChatCompletion
 from prometheus_client import Counter
@@ -25,6 +26,7 @@ from nephthys.macros import run_macro
 from nephthys.utils import prometheus
 from nephthys.utils.ai import ai_available
 from nephthys.utils.ai import ai_client
+from nephthys.utils.ai import decisions
 from nephthys.utils.ai import provider_routing
 from nephthys.utils.attachments import attachment_parts
 from nephthys.utils.auto_reply import matches_slack_id_question
@@ -642,13 +644,116 @@ async def generate_category_tag(text: str) -> CategoryTag | None:
     category_tags = await CategoryTag.objects()
     if not category_tags:
         return None
-    local_name = await local_category_name(text, [tag.name for tag in category_tags])
-    if not local_name:
+    if env.decision_backend != "jev":
+        local_name = await local_category_name(
+            text, [tag.name for tag in category_tags]
+        )
+        if not local_name:
+            return None
+        return next((tag for tag in category_tags if tag.name == local_name), None)
+    if not ai_client:
         return None
-    return next((tag for tag in category_tags if tag.name == local_name), None)
+    model = env.ai_category_model
+
+    try:
+        response = await decisions(
+            model=model,
+            state={
+                "ticket": {
+                    "message_content": text,
+                }
+            },
+            questions={
+                "category": {
+                    "type": "choice",
+                    "instructions": "Which internal tracking category should this ticket be labeled as?",
+                    "criteria": {tag.name: tag.description for tag in category_tags},
+                }
+            },
+        )
+    except HTTPStatusError as e:
+        logging.error(
+            f'Failed to categorise ticket text="{text}" error="{e}" response="{e.response.text}"'
+        )
+        return None
+    except Exception as e:
+        logging.error(
+            f'Failed to categorise ticket text="{text}" error="{e}"', exc_info=True
+        )
+        return None
+
+    category_answer = response["answers"].get("category")
+    if not category_answer or category_answer["type"] != "choice":
+        logging.error(
+            f'AI response is missing category answer for text="{text}" response="{response}"'
+        )
+        return None
+    chosen_category = category_answer["choice"]
+    category_tag = next(
+        (tag for tag in category_tags if tag.name == chosen_category), None
+    )
+    if not category_tag:
+        logging.error(f'AI chose invalid category tag name: "{chosen_category}"')
+        return None
+
+    tokens = response.get("usage", {}).get("input_tokens")
+    if tokens:
+        AI_TOKENS.labels(task="category_tag", type="input", model=model).inc(tokens)
+    logging.info(
+        f"Successfully generated category tag category={category_tag.slug} confidence={category_answer.get('confidence', '?')} tokens={tokens}"
+    )
+
+    return category_tag
 
 
 async def generate_team_tag(text: str) -> TeamTag | None:
-    # Team tags used the decision model, which is no longer used. Local
-    # classification only covers category tags, so team tags are not set.
-    return None
+    if not env.ai_category_tagging or env.decision_backend != "jev":
+        return None
+    team_tags = await TeamTag.objects()
+    if not team_tags or not ai_client:
+        return None
+    model = env.ai_category_model
+
+    try:
+        response = await decisions(
+            model=model,
+            state={"ticket": {"message_content": text}},
+            questions={
+                "team_tag": {
+                    "type": "choice",
+                    "instructions": "Which team tag best fits this ticket? If a general or catch-all tag is available, choose it when no specialized team fits; otherwise choose the best-matching team.",
+                    "criteria": {tag.name: None for tag in team_tags},
+                }
+            },
+        )
+    except HTTPStatusError as e:
+        logging.error(
+            f'Failed to choose team tag for ticket text="{text}" error="{e}" response="{e.response.text}"'
+        )
+        return None
+    except Exception as e:
+        logging.error(
+            f'Failed to choose team tag for ticket text="{text}" error="{e}"',
+            exc_info=True,
+        )
+        return None
+
+    answer = response["answers"].get("team_tag")
+    if not answer or answer["type"] != "choice":
+        logging.error(
+            f'AI response is missing team tag answer for text="{text}" response="{response}"'
+        )
+        return None
+
+    team_tag = next((tag for tag in team_tags if tag.name == answer["choice"]), None)
+    if not team_tag:
+        logging.error(f'AI chose invalid team tag name: "{answer["choice"]}"')
+        return None
+
+    tokens = response.get("usage", {}).get("input_tokens")
+    if tokens:
+        AI_TOKENS.labels(task="team_tag", type="input", model=model).inc(tokens)
+    logging.info(
+        f"Successfully generated team tag tag={team_tag.name} confidence={answer.get('confidence', '?')} tokens={tokens}"
+    )
+    return team_tag
