@@ -14,8 +14,8 @@ from nephthys.database.enums import TicketStatus
 from nephthys.database.tables import Ticket
 from nephthys.database.tables import User
 from nephthys.utils.ai import decisions
-from nephthys.utils.delete_thread import add_thread_to_delete_queue
 from nephthys.utils.decision_backend import get_decision_backend
+from nephthys.utils.delete_thread import add_thread_to_delete_queue
 from nephthys.utils.env import env
 from nephthys.utils.permissions import can_resolve
 from nephthys.utils.slack_user import get_user_profile

@@ -11,8 +11,8 @@ from nephthys.database.tables import User
 from nephthys.utils.performance import perf_timer
 from nephthys.views.home import AppHomeView
 from nephthys.views.home.anchor import get_anchor_view
-from nephthys.views.home.decision import get_decision_view
 from nephthys.views.home.dashboard import get_dashboard_view
+from nephthys.views.home.decision import get_decision_view
 from nephthys.views.home.error import get_error_view
 from nephthys.views.home.loading import get_loading_view
 from nephthys.views.home.macros import get_macros_view
