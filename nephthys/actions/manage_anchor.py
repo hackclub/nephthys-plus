@@ -113,7 +113,7 @@ async def propose_anchor_view_callback(
     blocks, fallback = _review_message(summary, proposal.id)
     await notify_bts(fallback, blocks=blocks)
     logging.info(f"Anchor change proposed by <@{user_id}> in {env.slack_help_channel}")
-    await open_app_home(AppHomeView.ANCHOR, client, user_id)
+    await open_app_home(AppHomeView.DECISIONS, client, user_id)
 
 
 async def approve_anchor_callback(
@@ -138,7 +138,7 @@ async def approve_anchor_callback(
         await notify_bts(
             f":white_check_mark: <@{user_id}> approved the pending anchor change: {outcome}."
         )
-    await open_app_home(AppHomeView.ANCHOR, client, user_id)
+    await open_app_home(AppHomeView.DECISIONS, client, user_id)
 
 
 async def reject_anchor_callback(
@@ -151,7 +151,7 @@ async def reject_anchor_callback(
     if await reject_change(env.slack_help_channel, int(body["actions"][0]["value"])):
         await notify_bts(f":x: <@{user_id}> rejected the pending anchor change.")
     logging.info(f"Anchor change rejected by <@{user_id}> in {env.slack_help_channel}")
-    await open_app_home(AppHomeView.ANCHOR, client, user_id)
+    await open_app_home(AppHomeView.DECISIONS, client, user_id)
 
 
 async def toggle_anchor_callback(
@@ -171,4 +171,4 @@ async def toggle_anchor_callback(
     summary = f":pushpin: <@{user_id}> proposed turning the help channel anchor {'on' if enabled else 'off'}."
     blocks, fallback = _review_message(summary, proposal.id)
     await notify_bts(fallback, blocks=blocks)
-    await open_app_home(AppHomeView.ANCHOR, client, user_id)
+    await open_app_home(AppHomeView.DECISIONS, client, user_id)

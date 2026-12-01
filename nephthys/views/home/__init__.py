@@ -10,7 +10,6 @@ class AppHomeView(Enum):
     TAGS = "tags", "Tags"
     MY_STATS = "my-stats", "My Stats"
     MACROS = "macros", "Macros"
-    ANCHOR = "anchor", "Anchor"
     DECISIONS = "decisions", "Decisions"
 
     def __new__(cls, id: str, label: str):

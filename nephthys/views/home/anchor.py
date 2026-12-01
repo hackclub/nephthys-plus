@@ -3,8 +3,6 @@ from nephthys.utils.anchor import get_anchor
 from nephthys.utils.anchor import get_approvers
 from nephthys.utils.anchor import get_proposal
 from nephthys.utils.env import env
-from nephthys.views.home import AppHomeView
-from nephthys.views.home.components.header import get_header
 
 
 # Slack section text tops out at 3000 chars; stay just under so approvers see as much
@@ -13,8 +11,8 @@ def _preview(text: str, limit: int = 2900) -> str:
     return text[:limit] + ("..." if len(text) > limit else "")
 
 
-async def get_anchor_view(user: User | None) -> dict:
-    header = get_header(user, AppHomeView.ANCHOR)
+async def get_anchor_blocks(user: User | None) -> list[dict]:
+    """The anchor section of the Decisions page."""
     can_manage = bool(user and (user.helper or user.admin))
     channel = env.slack_help_channel
 
@@ -163,4 +161,4 @@ async def get_anchor_view(user: User | None) -> dict:
             )
         blocks.append({"type": "actions", "elements": elements})
 
-    return {"type": "home", "blocks": [*header, *blocks]}
+    return blocks

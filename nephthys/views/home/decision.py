@@ -3,6 +3,7 @@ from nephthys.utils.decision_backend import get_decision_backend
 from nephthys.utils.decision_backend import my_vote
 from nephthys.utils.decision_backend import vote_counts
 from nephthys.views.home import AppHomeView
+from nephthys.views.home.anchor import get_anchor_blocks
 from nephthys.views.home.components.header import get_header
 
 DESCRIPTIONS = {
@@ -74,4 +75,6 @@ async def get_decision_view(user: User | None) -> dict:
                 ],
             }
         )
+    blocks.append({"type": "divider"})
+    blocks.extend(await get_anchor_blocks(user))
     return {"type": "home", "blocks": [*header, *blocks]}

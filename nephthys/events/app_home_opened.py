@@ -10,7 +10,6 @@ from slack_sdk.web.async_client import AsyncWebClient
 from nephthys.database.tables import User
 from nephthys.utils.performance import perf_timer
 from nephthys.views.home import AppHomeView
-from nephthys.views.home.anchor import get_anchor_view
 from nephthys.views.home.dashboard import get_dashboard_view
 from nephthys.views.home.decision import get_decision_view
 from nephthys.views.home.error import get_error_view
@@ -36,7 +35,13 @@ async def on_app_home_opened(event: dict[str, Any], client: AsyncWebClient):
     # Restore the the last view the user had open, if any
     if user and user.app_home_last_view:
         try:
-            initial_view = AppHomeView(user.app_home_last_view)
+            # The anchor page moved into Decisions
+            last = (
+                "decisions"
+                if user.app_home_last_view == "anchor"
+                else user.app_home_last_view
+            )
+            initial_view = AppHomeView(last)
             logging.info(
                 f"Restoring saved app home view slack_id={slack_id} view={initial_view}"
             )
@@ -97,8 +102,6 @@ async def open_app_home(
                     view = await get_stats_view(user)
                 case AppHomeView.MACROS:
                     view = await get_macros_view(user)
-                case AppHomeView.ANCHOR:
-                    view = await get_anchor_view(user)
                 case AppHomeView.DECISIONS:
                     view = await get_decision_view(user)
 
