@@ -50,7 +50,7 @@ matplotlib.use("agg")
 
 @contextlib.asynccontextmanager
 async def main(_app: Starlette):
-    await send_heartbeat(":neodog_nom_verified: Bot is online!")
+    await send_heartbeat(":heidi-wave: Bot is online!")
 
     async with ClientSession() as session:
         env.session = session
