@@ -1,7 +1,9 @@
 from nephthys.database.tables import User
+from nephthys.utils.anchor import approver_count
 from nephthys.utils.anchor import get_anchor
 from nephthys.utils.anchor import get_approvers
 from nephthys.utils.anchor import get_proposal
+from nephthys.utils.anchor import get_required_approvals
 from nephthys.utils.env import env
 
 
@@ -18,7 +20,8 @@ async def get_anchor_blocks(user: User | None) -> list[dict]:
 
     anchor = await get_anchor(channel)
     proposal = await get_proposal(channel)
-    required = env.anchor_approvals_required
+    required = await get_required_approvals()
+    approvers_total = await approver_count()
 
     blocks: list[dict] = [
         {
@@ -132,6 +135,27 @@ async def get_anchor_blocks(user: User | None) -> list[dict]:
                 }
             )
         blocks.append({"type": "divider"})
+
+    if can_manage and approvers_total > required:
+        options = [
+            {"text": {"type": "plain_text", "text": str(n)}, "value": str(n)}
+            for n in range(required, approvers_total + 1)
+        ]
+        blocks.append(
+            {
+                "type": "section",
+                "text": {
+                    "type": "mrkdwn",
+                    "text": f"*Approvals needed to change the anchor* (can only go up, max {approvers_total} = everyone who can approve)",
+                },
+                "accessory": {
+                    "type": "static_select",
+                    "action_id": "anchor-approvals",
+                    "initial_option": options[0],
+                    "options": options,
+                },
+            }
+        )
 
     if can_manage:
         elements = [

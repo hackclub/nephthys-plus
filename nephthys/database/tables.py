@@ -254,6 +254,14 @@ class DecisionVote(Table, tablename="decision_vote"):
     created_at = Timestamptz(default=TimestamptzNow())
 
 
+class AppSetting(Table, tablename="app_setting"):
+    """Settings helpers change from the App Home, overriding the env defaults."""
+
+    id = Serial(primary_key=True, unique=True)
+    key = Text(unique=True)
+    value = Text()
+
+
 class HelperToken(Table, tablename="helper_token"):
     id = Serial(primary_key=True, unique=True)
     user = ForeignKey(

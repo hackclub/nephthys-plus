@@ -25,6 +25,7 @@ from slack_sdk.errors import SlackApiError
 from nephthys.database.tables import Anchor
 from nephthys.database.tables import AnchorApproval
 from nephthys.database.tables import AnchorProposal
+from nephthys.database.tables import AppSetting
 from nephthys.database.tables import User
 from nephthys.utils.env import env
 from nephthys.utils.prometheus import delete_message
@@ -60,6 +61,42 @@ def _proposal_lock_for(channel: str) -> asyncio.Lock:
     if lock is None:
         lock = _proposal_locks[channel] = asyncio.Lock()
     return lock
+
+
+APPROVALS_KEY = "anchor_approvals_required"
+
+
+async def approver_count() -> int:
+    """How many people can approve anchor changes (helpers and admins)."""
+    users = await User.select(User.id).where(
+        (User.helper == True) | (User.admin == True)
+    )  # noqa: E712
+    return len(users)
+
+
+async def get_required_approvals() -> int:
+    """Approvals needed to change the anchor: the saved setting, else the env
+    default, never more than the number of people who can approve."""
+    row = await AppSetting.objects().where(AppSetting.key == APPROVALS_KEY).first()
+    try:
+        wanted = int(row.value) if row else env.anchor_approvals_required
+    except ValueError:
+        wanted = env.anchor_approvals_required
+    return max(1, min(wanted, max(1, await approver_count())))
+
+
+async def raise_required_approvals(slack_id: str, new: int) -> bool:
+    """Raise the approvals needed. Only helpers, only upwards, and never above
+    the number of approvers. Returns True if it changed."""
+    if not await is_helper(slack_id):
+        return False
+    current = await get_required_approvals()
+    if new <= current or new > await approver_count():
+        return False
+    await AppSetting.insert(AppSetting(key=APPROVALS_KEY, value=str(new))).on_conflict(
+        target=AppSetting.key, action="DO UPDATE", values=[AppSetting.value]
+    )
+    return True
 
 
 async def is_helper(slack_id: str) -> bool:
@@ -312,7 +349,7 @@ async def propose_change(
         )
         await proposal.save()
         await AnchorApproval(proposal=proposal.id, approver=proposer).save()
-        if env.anchor_approvals_required <= 1:
+        if await get_required_approvals() <= 1:
             await _apply_proposal(channel, proposal)
         return proposal
 
@@ -324,7 +361,7 @@ async def approve_change(channel: str, approver: str, proposal_id: int) -> dict:
     """
     async with _proposal_lock_for(channel):
         proposal = await get_proposal(channel)
-        required = env.anchor_approvals_required
+        required = await get_required_approvals()
         if not proposal or proposal.id != proposal_id:
             return {"status": "none", "count": 0, "required": required}
 

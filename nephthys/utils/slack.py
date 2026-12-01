@@ -51,6 +51,7 @@ from nephthys.events.message_deletion import on_message_deletion
 from nephthys.options.category_tags import get_category_tags
 from nephthys.options.team_tags import get_team_tags
 from nephthys.utils.anchor import handle_channel_message
+from nephthys.utils.anchor import raise_required_approvals
 from nephthys.utils.decision_backend import cast_vote
 from nephthys.utils.env import env
 from nephthys.utils.nps import rating_for
@@ -428,6 +429,15 @@ async def decision_vote(ack: AsyncAck, body: Dict[str, Any], client: AsyncWebCli
     backend = body["actions"][0]["value"]
     if await cast_vote(user_id, backend):
         await open_app_home(AppHomeView.DECISIONS, client, user_id)
+
+
+@app.action("anchor-approvals")
+async def anchor_approvals(ack: AsyncAck, body: Dict[str, Any], client: AsyncWebClient):
+    await ack()
+    user_id = body["user"]["id"]
+    new = int(body["actions"][0]["selected_option"]["value"])
+    await raise_required_approvals(user_id, new)
+    await open_app_home(AppHomeView.DECISIONS, client, user_id)
 
 
 @app.action("anchor-propose")
