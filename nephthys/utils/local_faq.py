@@ -1,4 +1,4 @@
-# Local FAQ matcher. Loads a TF-IDF + logistic regression model from
+# Local FAQ matcher. Loads a TF-IDF (+ bge embeddings, for v2 models) + logistic regression model from
 # FAQ_MODEL_PATH (trained on FAQ questions and the "none" class) and returns the
 # FAQ entry it predicts, or None when there is no model or it is not confident.
 # Only load a model file you trust: pickle runs code on load.
@@ -8,7 +8,10 @@ import os
 import pickle
 from typing import Any
 
-DEFAULT_THRESHOLD = 0.5
+from nephthys.utils.local_embed import enough_memory
+from nephthys.utils.local_embed import get_embedder
+
+DEFAULT_THRESHOLD = 0.45
 _model: dict[str, Any] | None = None
 _load_failed = False
 
@@ -32,6 +35,9 @@ def _load() -> dict[str, Any] | None:
     if not path:
         _load_failed = True
         return None
+    if not enough_memory():
+        _load_failed = True
+        return None
     try:
         with open(path, "rb") as f:
             _model = pickle.load(f)
@@ -44,6 +50,16 @@ def _load() -> dict[str, Any] | None:
 
 def _predict(model: dict[str, Any], text: str) -> tuple[str, float]:
     x = model["tfidf"].transform([text])
+    if model.get("embed"):
+        # v2 models add bge embeddings to the TF-IDF features
+        import numpy as np
+        import scipy.sparse as sp  # pyright: ignore[reportMissingImports]
+
+        emb = np.array(
+            list(get_embedder(model["embed"]).embed([text])), dtype=np.float32
+        )
+        emb = emb / np.linalg.norm(emb, axis=1, keepdims=True)
+        x = sp.hstack([x, sp.csr_matrix(emb)]).tocsr()
     probs = model["clf"].predict_proba(x)[0]
     top = int(probs.argmax())
     return str(model["clf"].classes_[top]), float(probs[top])

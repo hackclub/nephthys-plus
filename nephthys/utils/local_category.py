@@ -15,7 +15,9 @@ import os
 from dataclasses import dataclass
 from typing import Any
 
-EMBED_MODEL = "BAAI/bge-base-en-v1.5"
+from nephthys.utils.local_embed import EMBED_MODEL
+from nephthys.utils.local_embed import enough_memory
+from nephthys.utils.local_embed import get_embedder
 
 
 DEFAULT_THRESHOLD = 0.40
@@ -55,20 +57,18 @@ def _load() -> _Loaded | None:
     if not path:
         _load_failed = True
         return None
+    if not enough_memory():
+        _load_failed = True
+        return None
     try:
         import pickle
 
         import numpy as np  # noqa: F401  (needed by the pickled estimators)
         import scipy.sparse  # pyright: ignore[reportMissingImports]  # noqa: F401
-        from fastembed import TextEmbedding  # pyright: ignore[reportMissingImports]
 
         with open(path, "rb") as f:
             saved = pickle.load(f)
-        embedder = TextEmbedding(
-            EMBED_MODEL,
-            cache_dir=os.environ.get("LOCAL_CATEGORY_EMBED_CACHE") or None,
-            threads=1,
-        )
+        embedder = get_embedder(EMBED_MODEL)
         _loaded = _Loaded(
             labels=frozenset(saved["clf"].classes_),
             tfidf=saved["tfidf"],
