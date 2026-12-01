@@ -1,13 +1,23 @@
 import re
 
-# "Where do I find my Slack ID" and similar questions, which helpers answer
-# over and over. Matches if the question contains "slack" and "id", or
-# "find" and "slack", or a "where/what/how ... user/member id" phrase.
+# Help questions about finding a Slack ID (or user/member ID), which helpers
+# answer over and over. A post matches when, within one sentence:
+#   - "slack" and an "id" token appear, in either order, at most 40 characters
+#     apart; or
+#   - "find" appears near "slack" and then an "id" token; or
+#   - "slack id" appears as a phrase; or
+#   - "where/what/how" is followed closely by "user id" or "member id".
+# An "id" token preceded by "Ray" is ignored, so Cloudflare "Ray ID" text
+# does not count.
+_ID = r"(?<!ray )\bids?\b"
+_GAP = r"[^.?!\n]{0,40}"
+
 SLACK_ID_PATTERNS = [
-    re.compile(r"\bslack\b.*\bids?\b|\bids?\b.*\bslack\b", re.IGNORECASE | re.DOTALL),
+    re.compile(rf"\bslack\b{_GAP}{_ID}|{_ID}{_GAP}\bslack\b", re.IGNORECASE),
     re.compile(
-        r"\bfind(?:ing)?\b.*\bslack\b|\bslack\b.*\bfind(?:ing)?\b",
-        re.IGNORECASE | re.DOTALL,
+        rf"\bfind(?:ing)?\b{_GAP}\bslack\b{_GAP}{_ID}"
+        rf"|{_ID}{_GAP}\bslack\b{_GAP}\bfind(?:ing)?\b",
+        re.IGNORECASE,
     ),
     re.compile(r"\bslack\s?ids?\b", re.IGNORECASE),
     re.compile(
