@@ -68,9 +68,7 @@ APPROVALS_KEY = "anchor_approvals_required"
 
 async def approver_count() -> int:
     """How many people can approve anchor changes (helpers and admins)."""
-    users = await User.select(User.id).where(
-        (User.helper == True) | (User.admin == True)
-    )  # noqa: E712
+    users = await User.select(User.id).where(User.helper.eq(True) | User.admin.eq(True))
     return len(users)
 
 
