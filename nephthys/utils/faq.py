@@ -12,6 +12,7 @@ from nephthys.utils.ai import ChoiceQuestion
 from nephthys.utils.ai import decisions
 from nephthys.utils.ai import DecisionsResponse
 from nephthys.utils.ai import StructuredGuidance
+from nephthys.utils.decision_backend import get_decision_backend
 from nephthys.utils.env import env
 from nephthys.utils.local_faq import local_faq_question
 
@@ -423,7 +424,7 @@ async def match_faq(text: str, not_identity_verified: bool = False) -> FaqMatch:
     if not entries or not text.strip():
         return FaqMatch()
 
-    if env.decision_backend == "jev":
+    if await get_decision_backend() == "jev":
         return await _jev_match_faq(text, not_identity_verified)
 
     events = event_channels()

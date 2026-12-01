@@ -30,6 +30,7 @@ from nephthys.utils.ai import decisions
 from nephthys.utils.ai import provider_routing
 from nephthys.utils.attachments import attachment_parts
 from nephthys.utils.auto_reply import matches_slack_id_question
+from nephthys.utils.decision_backend import get_decision_backend
 from nephthys.utils.env import env
 from nephthys.utils.faq import event_suggestion
 from nephthys.utils.faq import faq_link_label
@@ -644,7 +645,7 @@ async def generate_category_tag(text: str) -> CategoryTag | None:
     category_tags = await CategoryTag.objects()
     if not category_tags:
         return None
-    if env.decision_backend != "jev":
+    if await get_decision_backend() != "jev":
         local_name = await local_category_name(
             text, [tag.name for tag in category_tags]
         )
@@ -707,7 +708,7 @@ async def generate_category_tag(text: str) -> CategoryTag | None:
 
 
 async def generate_team_tag(text: str) -> TeamTag | None:
-    if not env.ai_category_tagging or env.decision_backend != "jev":
+    if not env.ai_category_tagging or await get_decision_backend() != "jev":
         return None
     team_tags = await TeamTag.objects()
     if not team_tags or not ai_client:

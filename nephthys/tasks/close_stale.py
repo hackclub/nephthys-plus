@@ -12,6 +12,7 @@ from nephthys.database.tables import Ticket
 from nephthys.database.tables import User
 from nephthys.utils.ai import ai_client
 from nephthys.utils.ai import decisions
+from nephthys.utils.decision_backend import get_decision_backend
 from nephthys.utils.env import env
 
 
@@ -208,7 +209,7 @@ async def close_stale_tickets():
                             f"Skipping stale ticket {ticket.msg_ts}: no assigned or opened user"
                         )
                         continue
-                    if env.decision_backend == "jev":
+                    if await get_decision_backend() == "jev":
                         should_close = await jev_should_close(ticket)
                         if should_close is None:
                             continue
