@@ -51,6 +51,9 @@ class SlackHandler(logging.Handler):
         super().__init__(level)
         self._recent: dict[tuple[str, str | None], float] = {}
         self._tasks: set[asyncio.Task] = set()
+        # The main loop, so records logged from worker threads (e.g. model
+        # loading in asyncio.to_thread) still reach Slack
+        self._loop: asyncio.AbstractEventLoop | None = None
 
     def emit(self, record: logging.LogRecord):
         if _in_slack_handler.get() or record.name.startswith(_SLACK_IGNORED_LOGGERS):
@@ -63,8 +66,13 @@ class SlackHandler(logging.Handler):
             return
         try:
             loop = asyncio.get_running_loop()
+            self._loop = loop
+            in_loop = True
         except RuntimeError:
-            return  # no loop to post from; stderr/OTEL still have it
+            loop = self._loop
+            in_loop = False
+            if loop is None or loop.is_closed():
+                return  # no loop to post from; stderr/OTEL still have it
 
         levelno, levelname = record.levelno, record.levelname
         detail = message + (str(record.exc_info[1]) if record.exc_info else "")
@@ -98,6 +106,9 @@ class SlackHandler(logging.Handler):
             extra.append(f"```{tb[-2900:]}```")
         if levelno >= logging.ERROR and env.slack_maintainer_id:
             extra.append(f"cc <@{env.slack_maintainer_id}>")
+        if not in_loop:
+            asyncio.run_coroutine_threadsafe(self._post(text, extra), loop)
+            return
         task = loop.create_task(self._post(text, extra))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
