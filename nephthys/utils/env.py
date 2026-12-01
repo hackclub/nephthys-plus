@@ -118,7 +118,7 @@ class Environment:
         self.ai_category_model = os.environ.get("AI_CATEGORY_MODEL", "jev-latest")
         self.ai_credit_model = os.environ.get("AI_CREDIT_MODEL", "jev-latest")
         self.ai_stale_model = os.environ.get("AI_STALE_MODEL", "jev-latest")
-        self.decision_backend = os.environ.get("DECISION_BACKEND", "jev").lower()
+        self.decision_backend = os.environ.get("DECISION_BACKEND", "local").lower()
         self.ai_help_model = os.environ.get(
             "AI_HELP_MODEL", "anthropic/claude-haiku-5.5"
         )
