@@ -18,6 +18,7 @@ from typing import Any
 from nephthys.utils.local_embed import EMBED_MODEL
 from nephthys.utils.local_embed import enough_memory
 from nephthys.utils.local_embed import get_embedder
+from nephthys.utils.scrub import scrub
 
 
 DEFAULT_THRESHOLD = 0.40
@@ -43,6 +44,7 @@ class _Loaded:
     clf: Any
     embedder: Any
     threshold: float
+    scrub: bool = False
 
 
 _loaded: _Loaded | None = None
@@ -75,6 +77,7 @@ def _load() -> _Loaded | None:
             clf=saved["clf"],
             embedder=embedder,
             threshold=_threshold(),
+            scrub=bool(saved.get("scrub")),
         )
         logging.info(f"Loaded local category model from {path}")
     except Exception:
@@ -84,6 +87,8 @@ def _load() -> _Loaded | None:
 
 
 def _predict(model: _Loaded, text: str) -> tuple[str, float]:
+    if model.scrub:
+        text = scrub(text)
     import numpy as np
     import scipy.sparse as sp  # pyright: ignore[reportMissingImports]
 
