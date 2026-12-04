@@ -184,6 +184,11 @@ for view in AppHomeView:
     app.action(view.id)(manage_home_switcher)
 
 
+@app.action(re.compile(r"view-ticket-.*"))
+async def handle_view_ticket_link(ack: AsyncAck):
+    await ack()
+
+
 @app.action(re.compile(r"open-tickets-page-\d+"))
 async def handle_open_tickets_page(
     ack: AsyncAck, body: Dict[str, Any], client: AsyncWebClient
