@@ -2,6 +2,7 @@ from typing import Any
 from typing import Dict
 
 from slack_bolt.context.ack.async_ack import AsyncAck
+from slack_sdk.errors import SlackApiError
 from slack_sdk.web.async_client import AsyncWebClient
 
 from nephthys.actions.resolve import resolve
@@ -34,6 +35,16 @@ async def resolve_button_callback(
     user = await User.objects().where(User.slack_id == slack_id).first()
     if user and user.skip_resolve_confirm:
         await resolve(ts, slack_id, client)  # opted out: resolve right away
+        return
+    try:
+        thread = await client.conversations_replies(
+            channel=body["channel"]["id"], ts=ts, limit=3
+        )
+        answered = len(thread["messages"] or []) > 2
+    except SlackApiError:
+        answered = False
+    if answered:
+        await resolve(ts, slack_id, client)
         return
     await client.views_open(
         trigger_id=body["trigger_id"], view=get_resolve_confirm_modal(ts)
