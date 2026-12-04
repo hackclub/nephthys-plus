@@ -16,6 +16,7 @@ from nephthys.utils.anchor import notify_bts
 from nephthys.utils.anchor import propose_change
 from nephthys.utils.anchor import reject_change
 from nephthys.utils.env import env
+from nephthys.utils.rich_text import rich_text_to_mrkdwn
 from nephthys.views.home import AppHomeView
 from nephthys.views.modals.propose_anchor import get_propose_anchor_modal
 
@@ -85,8 +86,9 @@ async def propose_anchor_view_callback(
     if not await is_helper(user_id):
         await ack()
         return
-    text = body["view"]["state"]["values"]["anchor_text"]["anchor_text"]["value"]
-    text = (text or "").strip()
+    text = rich_text_to_mrkdwn(
+        body["view"]["state"]["values"]["anchor_text"]["anchor_text"]["rich_text_value"]
+    )
     if not text:
         await ack(
             response_action="errors",

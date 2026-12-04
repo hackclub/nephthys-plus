@@ -457,12 +457,17 @@ async def _list_channels() -> dict[str, str] | None:
     return names
 
 
+_CHANNEL_NAME = re.compile(r"(?<![\w<#&/])#([a-z0-9][a-z0-9_-]*)")
+
+
 async def link_channel_names(text: str) -> str:
     """Turn `#name` into a real `<#ID|name>` channel link. Unknown names are left alone.
 
     Plain `#name` text doesn't render as a link when posted through the API, so the
     anchor and its BTS notice would show it as literal text.
     """
+    if not _CHANNEL_NAME.search(text):
+        return text
     names = await _channel_name_to_id()
 
     def link(match: re.Match[str]) -> str:
@@ -471,7 +476,7 @@ async def link_channel_names(text: str) -> str:
         return f"<#{channel_id}|{name}>" if channel_id else match.group(0)
 
     # Skip matches already inside <...>, URLs (after /), entities (after &), or words.
-    return re.sub(r"(?<![\w<#&/])#([a-z0-9][a-z0-9_-]*)", link, text)
+    return _CHANNEL_NAME.sub(link, text)
 
 
 async def notify_bts(text: str, blocks: list[dict] | None = None) -> None:

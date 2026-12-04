@@ -1,4 +1,10 @@
+from nephthys.utils.rich_text import mrkdwn_to_rich_text
+
+
 def get_propose_anchor_modal(current_text: str | None = None) -> dict:
+    element: dict = {"type": "rich_text_input", "action_id": "anchor_text"}
+    if current_text:
+        element["initial_value"] = mrkdwn_to_rich_text(current_text)
     return {
         "type": "modal",
         "callback_id": "anchor_propose_form",
@@ -16,13 +22,8 @@ def get_propose_anchor_modal(current_text: str | None = None) -> dict:
             {
                 "type": "input",
                 "block_id": "anchor_text",
-                "label": {"type": "plain_text", "text": "Anchor message (markdown)"},
-                "element": {
-                    "type": "plain_text_input",
-                    "action_id": "anchor_text",
-                    "multiline": True,
-                    "initial_value": current_text or "",
-                },
+                "label": {"type": "plain_text", "text": "Anchor message"},
+                "element": element,
             },
         ],
     }
