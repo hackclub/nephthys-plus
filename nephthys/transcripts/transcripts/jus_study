@@ -1,0 +1,35 @@
+from nephthys.transcripts.transcript import Transcript
+
+
+class JusStudy(Transcript):
+    """Transcript for Jus' Study YSWS"""
+
+    program_name: str = "Jus' Study"
+    program_owner: str = "U0A5NKH93BJ"
+
+    help_channel: str = "C0AQUT708J1"  # #jus-study-help
+    ticket_channel: str = "C0BGP2C2UBX"
+    team_channel: str = "C0BGS9RLPLJ"
+
+    faq_link: str = "https://hackclub.enterprise.slack.com/docs/T0266FRGM/F0APA452CSK"
+    faq_canvas_id: str | None = "F0APA452CSK"
+    first_ticket_create: str = f"""
+Heya (user)! Welcome to the Jus' Study support channel! Someone from our team will be here to help you out soon.
+If you haven't already, have a read through <{faq_link}|*the FAQ*> – it will likely contain the answer you're looking for! Meanwhile go study!
+If your question has been answered, please hit the button below to mark it as resolved!
+    """
+    ticket_create: str = f"""
+Hi (user), welcome back to the Jus' Study support channel! Someone should be along to help you soon. Meanwhile go study!
+As a reminder, you can take a look at <{faq_link}|*the FAQ*> – it might contain the answer to your question! :D
+"""
+    resolve_ticket_button: str = "Mark As Resolved"
+    ticket_resolve: str = f"<@{{user_id}}> has marked this as resolved. If you think this was a mistake, you may reopen this ticket. More questions? Feel free to send another message in <#{help_channel}> and we'll be there to help too!"
+
+    not_allowed_channel: str = f"Heya, it looks like you're not supposed to be in that channel, pls talk to <@{program_owner}> If that's wrong."
+    faq_macro: str = f"""
+Hi (user), this question is already answered in our FAQ!
+
+Here's the link again: <{faq_link}|*the FAQ*>.
+
+_I've marked this question as resolved, so please start a new thread if you need more help_
+    """
