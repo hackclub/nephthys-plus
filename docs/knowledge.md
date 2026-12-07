@@ -12,8 +12,8 @@ tables, and knows nothing about Slack or Nephthys: Nephthys is just one client.
 - **Entry**: one question and its answer. It comes from one of:
   - `manual`: written directly through the API (organiser tools, admin bots)
   - `doc`: split out of a source document a client keeps in sync
-  - `conversation`: distilled from a resolved support thread (coming later;
-    these start as drafts that need review)
+  - `conversation`: distilled from a resolved support thread by a bot, which
+    proposes it for an admin to review
 - **Source**: a document a client keeps in sync, such as an FAQ canvas or a
   docs page, under a name the client picks (`slack-canvas/F0123`). Every `PUT`
   replaces its entries: new questions are added, changed ones updated, missing
@@ -113,9 +113,15 @@ Club Slack account) and then:
   or withdraw their proposals
 - admins review proposals (approve, edit then approve, reject with a note),
   edit or remove entries directly, and add, promote or remove members
+- everyone can see a space's **Documents**: each source, what keeps it up
+  to date, and the entries it made. Admins add documents by pasting Markdown
+  or uploading a `.md`/`.txt` file, preview which questions saving would add,
+  change or remove, edit them later, and remove them (which archives their
+  entries). Documents added there are named `dashboard/<title>`
 
-Synced entries (from the FAQ canvas or other sources) are read-only there,
-like everywhere else. Every page asks the API what the person may do, and the
+Entries from a document can only be changed by changing the document. A
+document a bot keeps in sync (like the FAQ canvas) can't be edited in the
+dashboard, only removed, and it comes back the next time the bot syncs it. Every page asks the API what the person may do, and the
 API checks again on every change.
 
 Its client needs no grants, only permission to act for Slack users:
@@ -225,8 +231,9 @@ Entries that came from a source can't be edited or deleted here (409
 
 | Route | Scope | |
 |---|---|---|
-| `PUT /v1/spaces/{space}/sources/{ref}` | ingest | Create or replace a source |
-| `GET /v1/spaces/{space}/sources` | read | |
+| `PUT /v1/spaces/{space}/sources/{ref}` | ingest | Create or replace a source. `?dry_run=true` changes nothing and says what would change |
+| `GET /v1/spaces/{space}/sources` | read | Each source's `ref`, `title`, `url`, `entries` (live count), `editable`, `kept_by` and timestamps |
+| `GET /v1/spaces/{space}/sources/{ref}` | read | The same, plus `content` and the live `entries` (`id`, `question`, `visibility`) the caller may see |
 | `DELETE /v1/spaces/{space}/sources/{ref}` | ingest | Removes it and archives its entries |
 
 `ref` is any name the client chooses, slashes allowed. The body is one of:
@@ -248,6 +255,12 @@ section id) so edits to a question update the entry instead of replacing it.
 
 The response says what changed:
 `{"source": "...", "entries": 31, "unchanged": false, "created": 2, "updated": 1, "archived": 0}`.
+With `?dry_run=true` the counts are what would happen, and `preview` lists the
+questions: `{"created": ["..."], "updated": ["..."], "archived": ["..."]}`.
+
+A markdown source's text is kept as `content`, so people can edit it later
+(`editable` is true). A `qa` source has no text to edit: whoever sent it
+(`kept_by`, the client's name) keeps it up to date.
 
 ### Proposals
 

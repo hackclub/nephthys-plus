@@ -13,6 +13,7 @@
       <nav class="crumbs">
         <a href="/s/{{ space.slug }}">{{ space.slug }}</a>
         {% if "propose" in space.permissions %}<a href="/s/{{ space.slug }}/proposals">Proposals</a>{% endif %}
+        <a href="/s/{{ space.slug }}/sources">Documents</a>
         {% if "manage" in space.permissions %}<a href="/s/{{ space.slug }}/members">Members</a>{% endif %}
       </nav>
     {% endif %}

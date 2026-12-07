@@ -2,14 +2,14 @@
 ones other bots may care about are emitted as events for webhooks."""
 
 from dataclasses import dataclass
-from datetime import UTC
 from datetime import datetime
+from datetime import UTC
 from typing import Any
 
 from knowledge import embed
 from knowledge import events
-from knowledge.parse import QA
 from knowledge.parse import content_hash
+from knowledge.parse import QA
 from knowledge.tables import Audit
 from knowledge.tables import Entry
 from knowledge.tables import Source
@@ -175,6 +175,81 @@ class SyncResult:
     archived: int = 0
 
 
+@dataclass
+class SourceDiff:
+    """What syncing `qas` into a source would do, matched up by anchor."""
+
+    created: list[QA]
+    updated: list[QA]
+    archived: list[dict[str, Any]]
+
+    def reembed(self, existing: dict[str, dict[str, Any]]) -> list[QA]:
+        """New entries, and changed ones whose question or answer changed."""
+        return self.created + [
+            qa
+            for qa in self.updated
+            if (existing[qa.anchor]["question"], existing[qa.anchor]["answer"])
+            != (qa.question, qa.answer)
+        ]
+
+
+def diff_source(existing: dict[str, dict[str, Any]], qas: list[QA]) -> SourceDiff:
+    """`existing` maps anchor to the source's current entry rows."""
+    anchors = {qa.anchor for qa in qas}
+    created, updated = [], []
+    for qa in qas:
+        old = existing.get(qa.anchor)
+        if old is None:
+            created.append(qa)
+        elif (old["question"], old["answer"], old["url"], old["status"]) != (
+            qa.question,
+            qa.answer,
+            qa.url,
+            "approved",
+        ):
+            updated.append(qa)
+    archived = [
+        row
+        for anchor, row in existing.items()
+        if anchor not in anchors and row["status"] != "archived"
+    ]
+    return SourceDiff(created, updated, archived)
+
+
+async def _source(space_id: int, external_ref: str) -> dict[str, Any] | None:
+    return (
+        await Source.select()
+        .where((Source.space_id == space_id) & (Source.external_ref == external_ref))
+        .first()
+    )
+
+
+async def _source_entries(source_id: int) -> dict[str, dict[str, Any]]:
+    return {
+        row["anchor"]: row
+        for row in await Entry.select(
+            Entry.id,
+            Entry.anchor,
+            Entry.question,
+            Entry.answer,
+            Entry.url,
+            Entry.status,
+        ).where(Entry.source_id == source_id)
+    }
+
+
+async def plan_source(
+    space_id: int, external_ref: str, title: str | None, url: str | None, qas: list[QA]
+) -> tuple[bool, SourceDiff]:
+    """What sync_source would do, without doing it: (unchanged, diff)."""
+    source = await _source(space_id, external_ref)
+    if source is None:
+        return False, diff_source({}, qas)
+    if source["content_hash"] == content_hash(qas, title, url):
+        return True, SourceDiff([], [], [])
+    return False, diff_source(await _source_entries(source["id"]), qas)
+
+
 async def sync_source(
     actor: Actor,
     space_id: int,
@@ -182,17 +257,22 @@ async def sync_source(
     title: str | None,
     url: str | None,
     qas: list[QA],
+    content: str | None = None,
 ) -> SyncResult:
     """Makes the source's approved entries match `qas`, matched up by anchor.
     New anchors are created, changed ones updated (and re-embedded), missing
-    ones archived. Sending the same content again changes nothing."""
+    ones archived. Sending the same content again changes nothing.
+
+    `content` is the markdown the entries came from, kept for editing."""
     digest = content_hash(qas, title, url)
-    source = (
-        await Source.select()
-        .where((Source.space_id == space_id) & (Source.external_ref == external_ref))
-        .first()
-    )
+    source = await _source(space_id, external_ref)
     if source and source["content_hash"] == digest:
+        if source["content"] != content:
+            # Same entries, differently written (spacing, comments): keep the
+            # latest text for editing
+            await Source.update({Source.content: content}).where(
+                Source.id == source["id"]
+            )
         return SyncResult(source_id=source["id"], unchanged=True)
 
     if source:
@@ -202,20 +282,11 @@ async def sync_source(
                 Source.title: title,
                 Source.url: url,
                 Source.content_hash: digest,
+                Source.content: content,
                 Source.updated_at: now(),
             }
         ).where(Source.id == source_id)
-        existing = {
-            row["anchor"]: row
-            for row in await Entry.select(
-                Entry.id,
-                Entry.anchor,
-                Entry.question,
-                Entry.answer,
-                Entry.url,
-                Entry.status,
-            ).where(Entry.source_id == source_id)
-        }
+        existing = await _source_entries(source_id)
     else:
         rows = await Source.insert(
             Source(
@@ -225,47 +296,43 @@ async def sync_source(
                 title=title,
                 url=url,
                 content_hash=digest,
+                content=content,
                 created_by=actor.client_id,
             )
         )
         source_id = rows[0]["id"]
         existing = {}
 
-    result = SyncResult(source_id=source_id, unchanged=False)
-    to_embed = [
-        qa
-        for qa in qas
-        if qa.anchor not in existing
-        or (existing[qa.anchor]["question"], existing[qa.anchor]["answer"])
-        != (qa.question, qa.answer)
-    ]
+    diff = diff_source(existing, qas)
+    to_embed = diff.reembed(existing)
     vectors = await embed.embed_entries([(qa.question, qa.answer) for qa in to_embed])
     vector_for = {
         qa.anchor: (vectors[i] if vectors else None) for i, qa in enumerate(to_embed)
     }
     model = embed.model_name() if vectors else None
 
-    for qa in qas:
-        old = existing.get(qa.anchor)
-        if old is None:
-            await Entry.insert(
-                Entry(
-                    space_id=space_id,
-                    source_id=source_id,
-                    anchor=qa.anchor,
-                    question=qa.question,
-                    answer=qa.answer,
-                    url=qa.url,
-                    status="approved",
-                    origin="doc",
-                    created_by=actor.client_id,
-                    embedding=vector_for.get(qa.anchor),
-                    embed_model=model,
-                )
+    for qa in diff.created:
+        await Entry.insert(
+            Entry(
+                space_id=space_id,
+                source_id=source_id,
+                anchor=qa.anchor,
+                question=qa.question,
+                answer=qa.answer,
+                url=qa.url,
+                status="approved",
+                origin="doc",
+                created_by=actor.client_id,
+                embedding=vector_for.get(qa.anchor),
+                embed_model=model,
             )
-            result.created += 1
-            continue
-        changes: dict[Any, Any] = {}
+        )
+    for qa in diff.updated:
+        changes: dict[Any, Any] = {
+            Entry.url: qa.url,
+            Entry.status: "approved",
+            Entry.updated_at: now(),
+        }
         if qa.anchor in vector_for:
             changes.update(
                 {
@@ -275,25 +342,18 @@ async def sync_source(
                     Entry.embed_model: model,
                 }
             )
-        if old["url"] != qa.url:
-            changes[Entry.url] = qa.url
-        if old["status"] != "approved":
-            changes[Entry.status] = "approved"
-        if changes:
-            changes[Entry.updated_at] = now()
-            await Entry.update(changes).where(Entry.id == old["id"])
-            result.updated += 1
-
-    gone = [
-        row["id"]
-        for anchor, row in existing.items()
-        if anchor not in {qa.anchor for qa in qas} and row["status"] != "archived"
-    ]
-    if gone:
+        await Entry.update(changes).where(Entry.id == existing[qa.anchor]["id"])
+    if diff.archived:
         await Entry.update({Entry.status: "archived", Entry.updated_at: now()}).where(
-            Entry.id.is_in(gone)
+            Entry.id.is_in([row["id"] for row in diff.archived])
         )
-        result.archived = len(gone)
+    result = SyncResult(
+        source_id=source_id,
+        unchanged=False,
+        created=len(diff.created),
+        updated=len(diff.updated),
+        archived=len(diff.archived),
+    )
 
     await audit(
         actor,

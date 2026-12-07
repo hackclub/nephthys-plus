@@ -2,12 +2,12 @@
 migrations in knowledge/migrations; these classes only describe it for queries.
 Foreign keys are plain Integer columns here, the constraints live in SQL."""
 
-from piccolo.columns import JSONB
 from piccolo.columns import Array
 from piccolo.columns import BigSerial
 from piccolo.columns import Boolean
 from piccolo.columns import Bytea
 from piccolo.columns import Integer
+from piccolo.columns import JSONB
 from piccolo.columns import Real
 from piccolo.columns import Serial
 from piccolo.columns import Text
@@ -75,6 +75,8 @@ class Source(Table, tablename="kb_source", db=DB):
     title = Text(null=True, default=None)
     url = Text(null=True, default=None)
     content_hash = Text()
+    # The document as sent, when it was markdown, so people can edit it later
+    content = Text(null=True, default=None)
     created_by = Integer(null=True, default=None)
     created_at = Timestamptz(default=TimestamptzNow())
     updated_at = Timestamptz(default=TimestamptzNow())

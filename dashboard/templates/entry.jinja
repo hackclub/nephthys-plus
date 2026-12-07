@@ -17,14 +17,14 @@
     <p class="meta">
       {% if entry.status == "archived" %}<span class="tag removed">removed</span>{% endif %}
       {% if entry.visibility == "internal" %}<span class="tag internal">helpers only</span>{% endif %}
-      {% if managed %}<span class="tag">from {{ entry.source }}</span>{% elif entry.origin == "conversation" %}<span class="tag">from a resolved ticket</span>{% endif %}
+      {% if managed and entry.source %}<a class="tag" href="/s/{{ space.slug }}/source/{{ entry.source | urlpath }}">from {{ entry.source }}</a>{% elif managed %}<span class="tag">from a document</span>{% elif entry.origin == "conversation" %}<span class="tag">from a resolved ticket</span>{% endif %}
       <span class="muted">updated {{ entry.updated_at[:10] }}</span>
       {% if entry.helpful or entry.unhelpful %}<span class="muted">👍 {{ entry.helpful }} · 👎 {{ entry.unhelpful }}</span>{% endif %}
     </p>
   </article>
   {% if entry.status != "archived" %}
     {% if managed %}
-      <p class="muted small">This entry is synced from a document. Change it there.</p>
+      <p class="muted small">This entry comes from {% if entry.source %}<a href="/s/{{ space.slug }}/source/{{ entry.source | urlpath }}">a document</a>{% else %}a document{% endif %}. Change it there.</p>
     {% else %}
       <div class="actions">
         {% if "write" in space.permissions %}

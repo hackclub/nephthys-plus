@@ -148,3 +148,10 @@ blockquote.note { margin: 1rem 0; }
 .members th, .members td { text-align: left; padding: 0.55rem 0.5rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
 .members th { font-size: 0.8rem; color: var(--muted); font-weight: 550; }
 .add-member input[name="slack_id"] { flex: 0 1 12rem; }
+
+/* documents */
+textarea.mono, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.875rem; }
+pre { background: var(--surface); border: 1px solid var(--line); padding: 0.75rem; border-radius: var(--radius); overflow-x: auto; }
+details.help summary { cursor: pointer; color: var(--muted); }
+.preview { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem 1rem; }
+.preview h3 { margin: 0.75rem 0 0.25rem; }

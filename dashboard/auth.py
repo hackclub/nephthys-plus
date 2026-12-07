@@ -10,6 +10,7 @@ import secrets
 from hmac import compare_digest
 
 from authlib.integrations.starlette_client import OAuth
+from starlette.datastructures import UploadFile
 from starlette.requests import Request
 from starlette.responses import RedirectResponse
 from starlette.responses import Response
@@ -53,14 +54,41 @@ class CsrfError(Exception):
     pass
 
 
-async def form(req: Request) -> dict[str, str]:
-    """The posted form, after checking its CSRF token."""
-    data = await req.form()
+MAX_FORM_BYTES = 4 * 1024 * 1024
+
+
+class UploadError(Exception):
+    """An uploaded file that can't be used; `fields` has the rest of the form."""
+
+    def __init__(self, message: str, fields: dict[str, str]):
+        super().__init__(message)
+        self.fields = fields
+
+
+async def form(req: Request, files: tuple[str, ...] = ()) -> dict[str, str]:
+    """The posted form, after checking its CSRF token. Uploaded text files
+    named in `files` are read in as text."""
+    data = await req.form(max_part_size=MAX_FORM_BYTES)
     sent = data.get("csrf")
     expected = req.session.get("csrf")
     if not isinstance(sent, str) or not expected or not compare_digest(sent, expected):
         raise CsrfError()
-    return {k: v for k, v in data.items() if isinstance(v, str)}
+    out = {k: v for k, v in data.items() if isinstance(v, str)}
+    for name in files:
+        upload = data.get(name)
+        if not isinstance(upload, UploadFile) or not upload.filename:
+            continue
+        raw = await upload.read(MAX_FORM_BYTES + 1)
+        if len(raw) > MAX_FORM_BYTES:
+            raise UploadError("That file is too big (4 MB at most).", out)
+        try:
+            out[name] = raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            raise UploadError(
+                "That file isn't text. Upload a Markdown (.md) or text (.txt) file.",
+                out,
+            )
+    return out
 
 
 def _sign_in(req: Request, slack: str, hca_id: str | None) -> None:

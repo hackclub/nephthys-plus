@@ -27,9 +27,8 @@ from knowledge import proposals
 from knowledge import search as search_mod
 from knowledge import store
 from knowledge.auth import ApiError
-from knowledge.auth import Caller
-from knowledge.auth import SpaceAccess
 from knowledge.auth import authenticate
+from knowledge.auth import Caller
 from knowledge.auth import ensure_person
 from knowledge.auth import find_person
 from knowledge.auth import parse_identity
@@ -37,9 +36,10 @@ from knowledge.auth import require
 from knowledge.auth import require_global_admin
 from knowledge.auth import require_person
 from knowledge.auth import searchable
+from knowledge.auth import SpaceAccess
 from knowledge.auth import spaces
-from knowledge.parse import QA
 from knowledge.parse import parse_markdown
+from knowledge.parse import QA
 from knowledge.parse import slugify
 from knowledge.parse import unique_anchors
 from knowledge.tables import DB
@@ -66,13 +66,13 @@ Answer = Annotated[
 # the dashboard, so javascript: and the like must never get in
 Url = Annotated[
     str,
-    StringConstraints(strip_whitespace=True, max_length=2000, pattern=r"^https?://[^\s<>]+$"),
+    StringConstraints(
+        strip_whitespace=True, max_length=2000, pattern=r"^https?://[^\s<>]+$"
+    ),
 ]
 Note = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
 Visibility = Literal["public", "internal"]
-Slug = Annotated[
-    str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]*$", max_length=63)
-]
+Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]*$", max_length=63)]
 
 
 class EntryIn(BaseModel):
@@ -394,9 +394,9 @@ async def patch_space(req: Request):
     if changes.get("name", "") is None:
         raise ApiError(422, "invalid_body", "name can't be null")
     if changes:
-        await Space.update(
-            {getattr(Space, k): v for k, v in changes.items()}
-        ).where(Space.id == space.id)
+        await Space.update({getattr(Space, k): v for k, v in changes.items()}).where(
+            Space.id == space.id
+        )
         await store.audit(
             caller.actor, "space.update", space_id=space.id, detail=changes
         )
@@ -442,7 +442,9 @@ async def list_entries(req: Request):
     space = await require(caller, req.path_params["space"], "read")
     status = req.query_params.get("status", "approved")
     if status not in ("draft", "approved", "archived"):
-        raise ApiError(400, "invalid_parameter", "status is draft, approved or archived")
+        raise ApiError(
+            400, "invalid_parameter", "status is draft, approved or archived"
+        )
     limit, after = _page(req)
     rows = await Entry.raw(
         "SELECT e.id, e.question, e.answer, e.url, e.origin, e.status, "
@@ -472,6 +474,13 @@ async def get_entry(req: Request):
     caller = await authenticate(req)
     space = await require(caller, req.path_params["space"], "read")
     row = await _entry(space, req.path_params["id"])
+    if row["source_id"] is not None:
+        source = (
+            await Source.select(Source.external_ref)
+            .where(Source.id == row["source_id"])
+            .first()
+        )
+        row["source"] = source["external_ref"] if source else None
     return ok(entry_json(row, space.slug))
 
 
@@ -541,21 +550,29 @@ async def create_proposal(req: Request):
     data: ProposalIn = await body(req, ProposalIn)
     if caller.person is None and data.kind != "create":
         raise ApiError(
-            400, "person_required", "Only people can propose changing or removing entries"
+            400,
+            "person_required",
+            "Only people can propose changing or removing entries",
         )
     _check_visibility(space, None, data.visibility)
     if data.kind == "create":
         if not data.question or not data.answer:
-            raise ApiError(422, "invalid_body", "A new entry needs a question and answer")
+            raise ApiError(
+                422, "invalid_body", "A new entry needs a question and answer"
+            )
         if data.entry_id is not None:
-            raise ApiError(422, "invalid_body", "entry_id is only for update and archive")
+            raise ApiError(
+                422, "invalid_body", "entry_id is only for update and archive"
+            )
         if data.reference:
             existing = await proposals.by_reference(
                 space.id, caller.client_id, data.reference
             )
             if existing:
                 raise ApiError(
-                    409, "already_proposed", f"Proposal {existing} came from this reference"
+                    409,
+                    "already_proposed",
+                    f"Proposal {existing} came from this reference",
                 )
         await _refuse_duplicate(req, space, data.question, data.answer)
         await _refuse_pending_duplicate(req, space, data.question)
@@ -564,7 +581,8 @@ async def create_proposal(req: Request):
             raise ApiError(422, "invalid_body", f"{data.kind} needs entry_id")
         await proposals.editable_entry(space.id, data.entry_id)
         if data.kind == "update" and not any(
-            v is not None for v in (data.question, data.answer, data.url, data.visibility)
+            v is not None
+            for v in (data.question, data.answer, data.url, data.visibility)
         ):
             raise ApiError(422, "invalid_body", "Nothing to change")
     proposal_id = await proposals.create(caller.actor, space.id, data.model_dump())
@@ -641,7 +659,9 @@ async def withdraw_proposal(req: Request):
     space = await require(caller, req.path_params["space"], "propose")
     row = await _visible_proposal(caller, space, req.path_params["id"])
     if row["proposed_by"] != person.id:
-        raise ApiError(403, "forbidden", "Only the person who proposed it can withdraw it")
+        raise ApiError(
+            403, "forbidden", "Only the person who proposed it can withdraw it"
+        )
     await proposals.withdraw(caller.actor, row)
     return ok(proposals.proposal_json(await proposals.get(space.id, row["id"])))
 
@@ -820,7 +840,17 @@ def _source_qas(data: SourceIn) -> list[QA]:
     ]
 
 
+def _preview(diff: store.SourceDiff) -> dict[str, list[str]]:
+    return {
+        "created": [qa.question for qa in diff.created],
+        "updated": [qa.question for qa in diff.updated],
+        "archived": [row["question"] for row in diff.archived],
+    }
+
+
 async def put_source(req: Request):
+    """Create or replace a source. With ?dry_run=true, says what would change
+    (the questions themselves) without changing anything."""
     caller = await authenticate(req)
     space = await require(caller, req.path_params["space"], "ingest")
     ref = req.path_params["ref"]
@@ -828,8 +858,30 @@ async def put_source(req: Request):
         raise ApiError(400, "invalid_source_ref")
     data: SourceIn = await body(req, SourceIn)
     qas = _source_qas(data)
+    if req.query_params.get("dry_run") == "true":
+        unchanged, diff = await store.plan_source(
+            space.id, ref, data.title, data.url, qas
+        )
+        return ok(
+            {
+                "source": ref,
+                "entries": len(qas),
+                "dry_run": True,
+                "unchanged": unchanged,
+                "created": len(diff.created),
+                "updated": len(diff.updated),
+                "archived": len(diff.archived),
+                "preview": _preview(diff),
+            }
+        )
     result = await store.sync_source(
-        caller.actor, space.id, ref, data.title, data.url, qas
+        caller.actor,
+        space.id,
+        ref,
+        data.title,
+        data.url,
+        qas,
+        content=data.content if data.format == "markdown" else None,
     )
     return ok(
         {
@@ -843,28 +895,77 @@ async def put_source(req: Request):
     )
 
 
+_SOURCE_COLUMNS = (
+    "src.id, src.external_ref, src.title, src.url, src.created_at, src.updated_at, "
+    "src.content IS NOT NULL AS editable, c.name AS kept_by, "
+    "count(e.id) FILTER (WHERE e.status = 'approved') AS entries "
+)
+_SOURCE_FROM = (
+    "FROM kb_source src LEFT JOIN kb_entry e ON e.source_id = src.id "
+    "LEFT JOIN kb_client c ON c.id = src.created_by "
+)
+
+
+def _source_json(row: dict) -> dict:
+    return {
+        "ref": row["external_ref"],
+        "title": row["title"],
+        "url": row["url"],
+        "entries": row["entries"],
+        "editable": row["editable"],
+        "kept_by": row["kept_by"],
+        "created_at": _iso(row["created_at"]),
+        "updated_at": _iso(row["updated_at"]),
+    }
+
+
 async def list_sources(req: Request):
     caller = await authenticate(req)
     space = await require(caller, req.path_params["space"], "read")
     rows = await Entry.raw(
-        "SELECT src.external_ref, src.title, src.url, src.updated_at, "
-        "count(e.id) FILTER (WHERE e.status = 'approved') AS entries "
-        "FROM kb_source src LEFT JOIN kb_entry e ON e.source_id = src.id "
-        "WHERE src.space_id = {} GROUP BY src.id ORDER BY src.external_ref",
+        "SELECT " + _SOURCE_COLUMNS + _SOURCE_FROM + "WHERE src.space_id = {} "
+        "GROUP BY src.id, c.name ORDER BY src.external_ref",
         space.id,
+    )
+    return ok({"sources": [_source_json(r) for r in rows]})
+
+
+async def get_source(req: Request):
+    """One source, with its text (when it was sent as markdown) and the live
+    entries it made that the caller may see."""
+    caller = await authenticate(req)
+    space = await require(caller, req.path_params["space"], "read")
+    rows = await Entry.raw(
+        "SELECT "
+        + _SOURCE_COLUMNS
+        + ", src.content "
+        + _SOURCE_FROM
+        + "WHERE src.space_id = {} AND src.external_ref = {} GROUP BY src.id, c.name",
+        space.id,
+        req.path_params["ref"],
+    )
+    if not rows:
+        raise ApiError(404, "source_not_found")
+    source = rows[0]
+    entries = await Entry.raw(
+        "SELECT e.id, e.question, e.visibility FROM kb_entry e "
+        "WHERE e.source_id = {} AND e.status = 'approved' "
+        "AND (e.visibility = 'public' OR {}) ORDER BY e.id",
+        source["id"],
+        space.can("read_internal"),
     )
     return ok(
         {
-            "sources": [
+            **_source_json(source),
+            "content": source["content"],
+            "entries": [
                 {
-                    "ref": r["external_ref"],
-                    "title": r["title"],
-                    "url": r["url"],
-                    "entries": r["entries"],
-                    "updated_at": _iso(r["updated_at"]),
+                    "id": e["id"],
+                    "question": e["question"],
+                    "visibility": e["visibility"],
                 }
-                for r in rows
-            ]
+                for e in entries
+            ],
         }
     )
 
@@ -1044,6 +1145,7 @@ routes = [
     Route(f"{SPACE}/members/{{identity}}", put_member, methods=["PUT"]),
     Route(f"{SPACE}/members/{{identity}}", delete_member, methods=["DELETE"]),
     Route(f"{SPACE}/sources", list_sources, methods=["GET"]),
+    Route(f"{SPACE}/sources/{{ref:path}}", get_source, methods=["GET"]),
     Route(f"{SPACE}/sources/{{ref:path}}", put_source, methods=["PUT"]),
     Route(f"{SPACE}/sources/{{ref:path}}", delete_source, methods=["DELETE"]),
     Route("/v1/people", list_people, methods=["GET"]),

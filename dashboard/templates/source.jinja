@@ -1,0 +1,42 @@
+{% extends "base.jinja" %}
+{% block title %}{{ source.title or source.ref }} · Knowledge base{% endblock %}
+{% block content %}
+{% set here = "/s/" ~ space.slug ~ "/source/" ~ (source.ref | urlpath) %}
+{% if editing %}
+  <h1>Edit {{ source.title or source.ref }}</h1>
+  <p class="muted">Questions you remove from the text are removed from the knowledge base; ones you reword are replaced.</p>
+  {% with cancel = here %}{% include "_source_form.jinja" %}{% endwith %}
+{% else %}
+  <div class="heading-row">
+    <h1>{{ source.title or source.ref }}</h1>
+    {% if "ingest" in space.permissions %}
+    <div class="actions">
+      {% if source.editable %}<a class="button" href="?edit=1">Edit</a>{% endif %}
+      <form method="post" action="{{ here }}" onsubmit="return confirm('Remove this document and its {{ source.entries | length }} entries? Bots will stop using them.')">
+        <input type="hidden" name="csrf" value="{{ csrf(request) }}">
+        <button name="action" value="delete" class="danger">Remove</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+  <p class="meta">
+    <code>{{ source.ref }}</code>
+    <span class="muted">updated {{ (source.updated_at or "")[:10] }}</span>
+    {% if source.url | web_url %}<a href="{{ source.url | web_url }}" rel="noopener noreferrer">{{ source.url }}</a>{% endif %}
+  </p>
+  {% if not source.editable %}
+    <p class="muted small">
+      <code>{{ source.kept_by or "A bot" }}</code> keeps this document in sync, so change it at its source and the entries here follow the next time it syncs.
+      {% if "ingest" in space.permissions %}Removing it here only lasts until then.{% endif %}
+    </p>
+  {% endif %}
+  <h2>{{ source.entries | length }} entr{{ "y" if source.entries | length == 1 else "ies" }}</h2>
+  <ul class="small">
+    {% for e in source.entries %}
+      <li><a href="/s/{{ space.slug }}/e/{{ e.id }}">{{ e.question }}</a>{% if e.visibility == "internal" %} <span class="tag internal">helpers only</span>{% endif %}</li>
+    {% else %}
+      <li class="muted">None live.</li>
+    {% endfor %}
+  </ul>
+{% endif %}
+{% endblock %}
