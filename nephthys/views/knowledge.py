@@ -131,9 +131,9 @@ def proposal_blocks(
     if proposal.get("note"):
         blocks.append(_section(f"*Note from the proposer*\n{quote(proposal['note'])}"))
 
-    status = proposal.get("status", "pending")
+    status = str(proposal.get("status") or "pending")
     if status != "pending":
-        line = STATUS_LINES.get(status, status)
+        line = STATUS_LINES.get(status) or status
         if status != "withdrawn" and proposal.get("reviewed_by"):
             line += f" by {person_ref(proposal['reviewed_by'])}"
         if proposal.get("review_note"):

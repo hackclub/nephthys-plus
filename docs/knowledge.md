@@ -34,7 +34,8 @@ tables, and knows nothing about Slack or Nephthys: Nephthys is just one client.
     manages people
 - **Visibility**: an entry is `public` (bots may show it to anyone asking) or
   `internal` (only people with a role in the space, and clients with
-  `read_internal`, ever see it).
+  `read_internal`, ever see it). Writing an internal entry, or changing or
+  archiving one, also needs `read_internal`.
 - **Proposal**: a change a helper asks for (create, update or archive an
   entry). An admin approves it, optionally editing the text first, or rejects
   it with a note. The helper can withdraw it while it's pending.
@@ -88,7 +89,7 @@ It uses the same image and dependencies as Nephthys.
 | `KB_PORT` | 3100 (3000 in Docker) | |
 | `KB_EMBEDDINGS` | `true` | `false` turns semantic search off and uses full-text search only. The model needs about 500 MB of memory |
 | `KB_EMBED_MODEL` | `BAAI/bge-base-en-v1.5` | Changing it means existing entries need re-embedding |
-| `KB_DUPLICATE_SIMILARITY` | 0.92 | A new manual entry at least this similar to an existing one is refused |
+| `KB_DUPLICATE_SIMILARITY` | 0.92 | A new entry or proposal whose question is at least this similar to an existing entry's question is refused (answers aren't compared, so a reworded question with a different answer still counts) |
 
 Locally:
 

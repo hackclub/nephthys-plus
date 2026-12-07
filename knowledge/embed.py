@@ -65,6 +65,11 @@ async def embed_entries(pairs: list[tuple[str, str]]) -> list[list[float]] | Non
     return None if vectors is None else vectors.tolist()
 
 
+async def embed_texts(texts: list[str]) -> np.ndarray | None:
+    """Plain texts, no prefix: for comparing one question with another."""
+    return await asyncio.to_thread(_embed_sync, texts)
+
+
 async def embed_query(query: str) -> np.ndarray | None:
     vectors = await asyncio.to_thread(_embed_sync, [QUERY_PREFIX + query])
     return None if vectors is None else vectors[0]

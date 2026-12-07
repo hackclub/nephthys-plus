@@ -215,6 +215,17 @@ async def _entry(space: SpaceAccess, entry_id: int) -> dict[str, Any]:
     return row
 
 
+def _check_visibility(space: SpaceAccess, row: dict[str, Any] | None, new: str | None):
+    """A client or person that can't read internal entries can't write them
+    either: not touch an existing one, nor make one."""
+    if space.can("read_internal"):
+        return
+    if row is not None and row["visibility"] == "internal":
+        raise ApiError(404, "entry_not_found")
+    if new == "internal":
+        raise ApiError(403, "forbidden", "Writing internal entries needs read_internal")
+
+
 def _int(value: str | None, name: str, default: int, low: int, high: int) -> int:
     if value is None:
         return default
@@ -231,10 +242,14 @@ def _page(req: Request, default: int = 50) -> tuple[int, int]:
     return limit, after
 
 
-async def _refuse_duplicate(req: Request, space_id: int, question: str, answer: str):
+async def _refuse_duplicate(
+    req: Request, space: SpaceAccess, question: str, answer: str
+):
     if req.query_params.get("allow_duplicate") == "true":
         return
-    match = await search_mod.nearest(space_id, question, answer)
+    match = await search_mod.nearest(
+        space.id, question, answer, include_internal=space.can("read_internal")
+    )
     if match and match[1] >= config.DUPLICATE_SIMILARITY:
         raise ApiError(
             409,
@@ -441,7 +456,8 @@ async def create_entry(req: Request):
     caller = await authenticate(req)
     space = await require(caller, req.path_params["space"], "write")
     data: EntryIn = await body(req, EntryIn)
-    await _refuse_duplicate(req, space.id, data.question, data.answer)
+    _check_visibility(space, None, data.visibility)
+    await _refuse_duplicate(req, space, data.question, data.answer)
     entry_id = await store.create_entry(
         caller.actor,
         space.id,
@@ -460,6 +476,7 @@ async def patch_entry(req: Request):
     row = await proposals.editable_entry(space.id, req.path_params["id"])
     data: EntryPatch = await body(req, EntryPatch)
     changes = data.model_dump(exclude_unset=True)
+    _check_visibility(space, row, changes.get("visibility"))
     for required in ("question", "answer", "visibility"):
         if required in changes and changes[required] is None:
             raise ApiError(422, "invalid_body", f"{required} can't be null")
@@ -472,6 +489,7 @@ async def delete_entry(req: Request):
     caller = await authenticate(req)
     space = await require(caller, req.path_params["space"], "write")
     row = await proposals.editable_entry(space.id, req.path_params["id"])
+    _check_visibility(space, row, None)
     await store.archive_entry(caller.actor, row)
     return ok({"id": row["id"], "status": "archived"})
 
@@ -498,7 +516,7 @@ async def create_proposal(req: Request):
             raise ApiError(422, "invalid_body", "A new entry needs a question and answer")
         if data.entry_id is not None:
             raise ApiError(422, "invalid_body", "entry_id is only for update and archive")
-        await _refuse_duplicate(req, space.id, data.question, data.answer)
+        await _refuse_duplicate(req, space, data.question, data.answer)
     else:
         if data.entry_id is None:
             raise ApiError(422, "invalid_body", f"{data.kind} needs entry_id")

@@ -189,15 +189,36 @@ async def search(
     return hits[:k]
 
 
-async def nearest(space_id: int, question: str, answer: str) -> tuple[int, float] | None:
-    """The most similar approved entry in a space, for duplicate checks."""
+DUPLICATE_CANDIDATES = 10
+
+
+async def nearest(
+    space_id: int, question: str, answer: str, *, include_internal: bool
+) -> tuple[int, float] | None:
+    """The approved entry in a space whose question is most like this one, for
+    duplicate checks. The stored vectors (question and answer together) pick
+    the candidates; their questions are then compared with this question
+    alone, so the same question with a different answer still counts."""
     model = embed.model_name()
     vectors = await embed.embed_entries([(question, answer)])
     if not vectors or not model:
         return None
     space = await _space_vectors(space_id, model)
-    if space is None:
+    if space is None or not len(space.ids):
         return None
     sims = space.matrix @ np.asarray(vectors[0], dtype=np.float32)
-    best = int(np.argmax(sims))
-    return int(space.ids[best]), float(sims[best])
+    if not include_internal:
+        sims = np.where(space.internal, -np.inf, sims)
+    order = [i for i in np.argsort(-sims)[:DUPLICATE_CANDIDATES] if np.isfinite(sims[i])]
+    top = [int(space.ids[i]) for i in order]
+    if not top:
+        return None
+    rows = await Entry.select(Entry.id, Entry.question).where(Entry.id.is_in(top))
+    if not rows:
+        return None
+    questions = await embed.embed_texts([question] + [r["question"] for r in rows])
+    if questions is None:
+        return None
+    q_sims = questions[1:] @ questions[0]
+    best = int(np.argmax(q_sims))
+    return int(rows[best]["id"]), float(q_sims[best])

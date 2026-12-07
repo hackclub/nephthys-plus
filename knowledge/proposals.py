@@ -230,7 +230,7 @@ async def approve(
             proposal_id=proposal["id"],
         )
         await _emit("proposal.approved", space_id, proposal["id"], actor)
-    return entry_id
+        return entry_id
 
 
 async def reject(actor: Actor, proposal: dict[str, Any], note: str | None) -> None:

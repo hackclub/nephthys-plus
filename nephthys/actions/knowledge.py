@@ -91,6 +91,10 @@ async def show_proposal(proposal: dict[str, Any]) -> None:
         .first()
     )
     if existing:
+        # Handled is final and pending never changes, so a late or retried
+        # pending event must not put the buttons back on a handled message
+        if proposal["status"] == "pending":
+            return
         await client.chat_update(
             channel=existing.channel_id, ts=existing.ts, text=text, blocks=blocks
         )
@@ -438,8 +442,9 @@ async def members_view(ack: AsyncAck, body: dict[str, Any], client: AsyncWebClie
             name = None
             try:
                 info = await client.users_info(user=person)
-                profile = info["user"].get("profile", {})
-                name = profile.get("display_name") or info["user"].get("real_name")
+                slack_user = info.get("user") or {}
+                profile = slack_user.get("profile") or {}
+                name = profile.get("display_name") or slack_user.get("real_name")
             except Exception:
                 pass
             await kb.set_member(
