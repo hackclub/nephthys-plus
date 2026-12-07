@@ -285,13 +285,25 @@ async def resolve(
     if not candidate and is_junk_post(ticket.description):
         credit_user = None
         fallback_id = None
-    await Ticket.update(
-        {
-            Ticket.status: TicketStatus.CLOSED,
-            Ticket.closed_by: credit_user.id if credit_user else fallback_id,
-            Ticket.closed_at: now,
-        }
-    ).where(Ticket.msg_ts == ts)
+    claimed = (
+        await Ticket.update(
+            {
+                Ticket.status: TicketStatus.CLOSED,
+                Ticket.closed_by: credit_user.id if credit_user else fallback_id,
+                Ticket.closed_at: now,
+            }
+        )
+        .where((Ticket.msg_ts == ts) & (Ticket.status != TicketStatus.CLOSED))
+        .returning(Ticket.id)
+    )
+    if not claimed:
+        await client.chat_postEphemeral(
+            channel=env.slack_help_channel,
+            thread_ts=ts,
+            user=resolver,
+            text="Cannot mark as resolved — this ticket is already resolved!",
+        )
+        return
 
     tkt = await Ticket.objects().where(Ticket.msg_ts == ts).first()
     if not tkt:
