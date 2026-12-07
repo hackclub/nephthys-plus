@@ -45,7 +45,8 @@
                 "reactions:write",
                 "users:read",
                 "files:write",
-                "pins:write"
+                "pins:write",
+                "commands"
             ]
         }
     },
