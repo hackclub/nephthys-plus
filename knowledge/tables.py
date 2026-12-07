@@ -159,6 +159,10 @@ class Proposal(Table, tablename="kb_proposal", db=DB):
     url = Text(null=True, default=None)
     visibility = Text(null=True, default=None)
     note = Text(null=True, default=None)
+    # manual: a person asked for it. conversation: a bot drew it from an
+    # answered question; reference says where (a thread link, a ticket id)
+    origin = Text(default="manual")
+    reference = Text(null=True, default=None)
     status = Text(default="pending")
     proposed_by = Integer(null=True, default=None)
     proposed_via = Integer(null=True, default=None)

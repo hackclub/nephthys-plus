@@ -192,6 +192,12 @@ class Environment:
         self.kb_api_key = os.environ.get("KB_API_KEY") or None
         # The space new proposals go to by default, e.g. summer-of-making
         self.kb_space = os.environ.get("KB_SPACE") or None
+        # Turn resolved tickets into proposals for admins to review. Needs the
+        # ingest grant on the space, and an AI key
+        self.kb_distill = get_environ_bool("KB_DISTILL", default=True)
+        self.ai_distill_model = os.environ.get(
+            "AI_DISTILL_MODEL", "anthropic/claude-haiku-5.5"
+        )
 
         self.slack_heartbeat_channel = os.environ.get("SLACK_HEARTBEAT_CHANNEL")
 

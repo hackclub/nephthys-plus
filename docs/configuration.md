@@ -34,6 +34,8 @@ These should always be configured.
 | `KB_URL` | Optional | URL of the [knowledge base](knowledge.md) service. With `KB_API_KEY`, turns on the Knowledge tab, BTS review messages and the "Add to knowledge base" shortcut | _Unset_ (off) |
 | `KB_API_KEY` | Optional | This bot's knowledge base API key (`knowledge client create <name>`) | _Unset_ |
 | `KB_SPACE` | Optional | The knowledge base space proposals go to by default, e.g. `summer-of-making` | _Unset_ (the first space you can use) |
+| `KB_DISTILL` | Optional | Propose what resolved tickets taught to the knowledge base, for admins to review. Needs the `ingest` grant and an AI key | `true` |
+| `AI_DISTILL_MODEL` | Optional | The model that turns a resolved thread into a question and answer | `anthropic/claude-haiku-5.5` |
 
 ## Custom program text
 

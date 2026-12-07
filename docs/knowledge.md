@@ -214,7 +214,9 @@ The response says what changed:
 
 ### Proposals
 
-All of these need `KB-Acting-As`.
+All of these need `KB-Acting-As`, except one: a bot with `ingest` on the
+space may propose a new entry on its own, without acting for anyone. That's
+for answers a bot finds in conversations, like a resolved support thread.
 
 | Route | Needs | |
 |---|---|---|
@@ -228,6 +230,18 @@ All of these need `KB-Acting-As`.
 A proposal includes the entry as it is now (`current`) for updates and
 archives, so a reviewer can see the difference. Approving or rejecting
 something that was already handled returns 409 `proposal_closed`.
+
+A new-entry proposal may also carry `origin` (`manual`, the default, or
+`conversation`) and `reference`, where it came from: a thread link or a
+ticket id, up to 500 characters. A bot gets one proposal per reference per
+space, so it can safely send the same one again (409 `already_proposed`).
+Approving a `conversation` proposal makes an entry with that origin. Bot
+proposals have `proposed_by: null`; `proposed_via` names the bot.
+
+A new-entry proposal is refused with 409 `duplicate` when its question is
+close to an approved entry's, and 409 `duplicate_proposal` when it's close to
+a pending proposal's (`KB_DUPLICATE_SIMILARITY`). Send `?allow_duplicate=true`
+to propose it anyway.
 
 ### Members and people
 

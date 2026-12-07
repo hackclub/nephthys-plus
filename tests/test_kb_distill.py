@@ -1,0 +1,66 @@
+import json
+
+from nephthys.utils.kb_distill import _mentions
+from nephthys.utils.kb_distill import parse_json
+from nephthys.views.knowledge import proposal_blocks
+from nephthys.views.knowledge import reference_link
+
+
+def test_parse_json_plain_and_wrapped():
+    assert parse_json('{"reusable": false, "reason": "personal"}') == {
+        "reusable": False,
+        "reason": "personal",
+    }
+    fenced = 'Sure!\n```json\n{"reusable": true, "question": "Q?", "answer": "A"}\n```'
+    assert parse_json(fenced) == {"reusable": True, "question": "Q?", "answer": "A"}
+
+
+def test_parse_json_rejects_garbage():
+    assert parse_json(None) is None
+    assert parse_json("no json here") is None
+    assert parse_json("{not json}") is None
+    assert parse_json("[1, 2]") is None
+
+
+def test_mentions_become_roles():
+    names = {"U1": "helper 1", "U2": "poster"}
+    text = "ask <@U1> or <@U2|bob>, not <@U9>"
+    assert _mentions(text, names) == "ask (helper 1) or (poster), not (someone)"
+
+
+BOT_PROPOSAL = {
+    "id": 7,
+    "space": "flavortown",
+    "kind": "create",
+    "entry_id": None,
+    "question": "How do I ship?",
+    "answer": "Press Ship.",
+    "url": None,
+    "visibility": None,
+    "note": "From a resolved ticket: shipping",
+    "origin": "conversation",
+    "reference": "https://hackclub.slack.com/archives/C1/p170000",
+    "status": "pending",
+    "current": None,
+    "proposed_by": None,
+    "proposed_via": "nephthys <!channel>",
+    "reviewed_by": None,
+    "review_note": None,
+}
+
+
+def test_bot_proposal_names_the_bot_and_links_the_thread():
+    blob = json.dumps(proposal_blocks(BOT_PROPOSAL, review_buttons=True))
+    assert "*nephthys &lt;!channel&gt;*" in blob
+    assert "from an answered question" in blob
+    assert "<https://hackclub.slack.com/archives/C1/p170000|the thread it came from>" in blob
+    assert "<!channel>" not in blob
+
+
+def test_reference_link_only_for_safe_https_urls():
+    assert reference_link({"reference": "ticket-42"}) is None
+    assert reference_link({"reference": "javascript:alert(1)"}) is None
+    assert reference_link({"reference": "https://x.test/a|<!channel>"}) is None
+    assert reference_link({"reference": "https://x.test/a?b=1&c=2"}) == (
+        "<https://x.test/a?b=1&amp;c=2|source>"
+    )

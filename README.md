@@ -64,6 +64,7 @@ Nephthys is one of its clients. With `KB_URL`, `KB_API_KEY` and `KB_SPACE` set:
 - **BTS channel**: every proposal is posted with Approve, Edit and approve, and Reject buttons. Only admins of that space can use them; the message updates with the outcome, and the proposer gets a DM.
 - **App Home → Knowledge**: search, propose an entry, your pending proposals (with Withdraw), the review queue for admins, and Manage access for admins to make people helpers or admins.
 - **Add to knowledge base**: a message shortcut. On a helper's reply in a help thread it proposes the ticket's question with that reply as the answer.
+- **Learning from resolved tickets**: when a ticket is resolved, the AI (`AI_DISTILL_MODEL`) reads the thread and, if helpers gave an answer other people could use, writes it up as a general question and answer. Nephthys proposes it for review in the BTS channel, with a link to the thread. Answers that only applied to that person, threads nobody answered, and questions the knowledge base already has (or has pending) are skipped. Needs the `ingest` grant: `knowledge grant <client> <space> read,ingest`. Turn it off with `KB_DISTILL=false`.
 
 Nephthys registers its own webhook with the knowledge base on startup (and checks every 30 minutes), so it hears about new proposals in every space it has access to. It needs `read` on those spaces and permission to act for Slack users: `knowledge grant <client> <space> read` and `knowledge client act-as <client> slack`.
 

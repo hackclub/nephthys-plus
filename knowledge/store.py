@@ -88,6 +88,7 @@ async def create_entry(
     valid_until: datetime | None,
     visibility: str = "public",
     proposal_id: int | None = None,
+    origin: str = "manual",
 ) -> int:
     fields = await _embedding_fields(question, answer)
     entry = Entry(
@@ -96,7 +97,7 @@ async def create_entry(
         answer=answer,
         url=url,
         status="approved",
-        origin="manual",
+        origin=origin,
         valid_until=valid_until,
         visibility=visibility,
         created_by=actor.client_id,

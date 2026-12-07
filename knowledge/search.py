@@ -222,3 +222,15 @@ async def nearest(
     q_sims = questions[1:] @ questions[0]
     best = int(np.argmax(q_sims))
     return int(rows[best]["id"]), float(q_sims[best])
+
+
+async def nearest_question(question: str, others: list[tuple[int, str]]) -> tuple[int, float] | None:
+    """The most similar of some other questions (id, text), by question alone."""
+    if not others or not embed.model_name():
+        return None
+    vectors = await embed.embed_texts([question] + [q for _, q in others])
+    if vectors is None:
+        return None
+    sims = vectors[1:] @ vectors[0]
+    best = int(np.argmax(sims))
+    return others[best][0], float(sims[best])

@@ -6,6 +6,7 @@ escaped before it goes into mrkdwn: a proposal containing <!channel> must not
 ping the BTS channel."""
 
 import json
+import re
 from typing import Any
 
 SECTION_LIMIT = 2900
@@ -75,6 +76,22 @@ def parse_value(value: str) -> tuple[str, int]:
     return space, int(proposal_id)
 
 
+def proposer_ref(proposal: dict[str, Any]) -> str:
+    """Who proposed it: a person, or for a bot's own proposal, the bot."""
+    if proposal.get("proposed_by") or not proposal.get("proposed_via"):
+        return person_ref(proposal.get("proposed_by"))
+    return f"*{esc(proposal['proposed_via'])}*"
+
+
+def reference_link(proposal: dict[str, Any]) -> str | None:
+    """A link to where a bot found the proposal, if the reference is one."""
+    ref = proposal.get("reference") or ""
+    if not re.fullmatch(r"https://[^\s<>|]+", ref):
+        return None
+    label = "the thread it came from" if proposal.get("origin") == "conversation" else "source"
+    return f"<{esc(ref)}|{label}>"
+
+
 def proposal_summary(proposal: dict[str, Any]) -> str:
     """Plain-text fallback for notifications."""
     kind = KIND_LABELS.get(proposal["kind"], proposal["kind"])
@@ -91,8 +108,13 @@ def proposal_blocks(
     current = proposal.get("current") or {}
     blocks = [
         _section(
-            f":rac_info: {person_ref(proposal.get('proposed_by'))} proposes to "
+            f":rac_info: {proposer_ref(proposal)} proposes to "
             f"*{KIND_LABELS.get(kind, kind)}* in `{esc(proposal['space'])}`"
+            + (
+                " from an answered question"
+                if proposal.get("origin") == "conversation"
+                else ""
+            )
         )
     ]
 
@@ -126,6 +148,8 @@ def proposal_blocks(
         details.append(f"link: {esc(proposal['url'])}")
     if proposal.get("entry_id"):
         details.append(f"entry #{proposal['entry_id']}")
+    if link := reference_link(proposal):
+        details.append(link)
     details.append(f"proposal #{proposal['id']}")
     blocks.append(_context(" · ".join(details)))
     if proposal.get("note"):

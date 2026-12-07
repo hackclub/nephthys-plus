@@ -15,6 +15,7 @@ from nephthys.database.tables import Ticket
 from nephthys.database.tables import User
 from nephthys.utils.ai import decisions
 from nephthys.utils.decision_backend import get_decision_backend
+from nephthys.utils import kb_distill
 from nephthys.utils.delete_thread import add_thread_to_delete_queue
 from nephthys.utils.env import env
 from nephthys.utils.permissions import can_resolve
@@ -185,6 +186,7 @@ async def resolve(
     now = datetime.now(UTC)
     credit_user = None
     jev_decided = False
+    is_junk = False
     ai_failed = False
     thread: list[dict] = []
     candidate: list[User] = []
@@ -375,3 +377,8 @@ async def resolve(
     logging.info(
         f"Resolved ticket ts={ts} by slack_id={resolving_user.slack_id} credit_to={credit_user.slack_id if credit_user else None}"
     )
+
+    # Offer what the thread taught to the knowledge base, unless Jev called
+    # the post junk
+    if not is_junk:
+        kb_distill.schedule(tkt.id)

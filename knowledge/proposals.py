@@ -6,6 +6,8 @@ transaction that marks it approved, so it can't be applied twice."""
 
 from typing import Any
 
+import asyncpg
+
 from knowledge import events
 from knowledge import store
 from knowledge.auth import ApiError
@@ -24,8 +26,10 @@ _SELECT = (
     "(SELECT array_agg(i.provider || ':' || i.external_id) FROM kb_identity i "
     " WHERE i.person_id = p.reviewed_by) AS reviewer_identities, "
     "e.question AS current_question, e.answer AS current_answer, "
-    "e.url AS current_url, e.visibility AS current_visibility "
+    "e.url AS current_url, e.visibility AS current_visibility, "
+    "c.name AS via_name "
     "FROM kb_proposal p JOIN kb_space s ON s.id = p.space_id "
+    "LEFT JOIN kb_client c ON c.id = p.proposed_via "
     "LEFT JOIN kb_person pp ON pp.id = p.proposed_by "
     "LEFT JOIN kb_person rp ON rp.id = p.reviewed_by "
     "LEFT JOIN kb_entry e ON e.id = p.entry_id "
@@ -57,11 +61,16 @@ def proposal_json(row: dict[str, Any]) -> dict[str, Any]:
         "url": row["url"],
         "visibility": row["visibility"],
         "note": row["note"],
+        "origin": row["origin"],
+        "reference": row["reference"],
         "status": row["status"],
         "current": current,
         "proposed_by": _person(
             row["proposed_by"], row["proposer_name"], row["proposer_identities"]
         ),
+        # The bot it came through; a proposal with no proposed_by was made by
+        # that bot itself
+        "proposed_via": row["via_name"],
         "reviewed_by": _person(
             row["reviewed_by"], row["reviewer_name"], row["reviewer_identities"]
         ),
@@ -131,15 +140,62 @@ async def _emit(type_: str, space_id: int, proposal_id: int, actor: Actor) -> No
     )
 
 
-async def create(actor: Actor, space_id: int, fields: dict[str, Any]) -> int:
-    rows = await Proposal.insert(
-        Proposal(
-            space_id=space_id,
-            proposed_by=actor.person_id,
-            proposed_via=actor.client_id,
-            **fields,
+async def by_reference(space_id: int, client_id: int, reference: str) -> int | None:
+    row = await (
+        Proposal.select(Proposal.id)
+        .where(
+            (Proposal.space_id == space_id)
+            & (Proposal.proposed_via == client_id)
+            & (Proposal.reference == reference)
         )
+        .first()
     )
+    return row["id"] if row else None
+
+
+def _already_proposed(proposal_id: int | None) -> ApiError:
+    return ApiError(
+        409,
+        "already_proposed",
+        f"Proposal {proposal_id} already came from this reference"
+        if proposal_id
+        else "A proposal already came from this reference",
+    )
+
+
+async def pending_questions(space_id: int, limit: int = 200) -> list[tuple[int, str]]:
+    """Questions of pending create proposals, newest first, for duplicate checks."""
+    rows = await (
+        Proposal.select(Proposal.id, Proposal.question)
+        .where(
+            (Proposal.space_id == space_id)
+            & (Proposal.status == "pending")
+            & (Proposal.kind == "create")
+        )
+        .order_by(Proposal.id, ascending=False)
+        .limit(limit)
+    )
+    return [(r["id"], r["question"]) for r in rows if r["question"]]
+
+
+async def create(actor: Actor, space_id: int, fields: dict[str, Any]) -> int:
+    reference = fields.get("reference")
+    if reference and actor.client_id is not None:
+        existing = await by_reference(space_id, actor.client_id, reference)
+        if existing:
+            raise _already_proposed(existing)
+    try:
+        rows = await Proposal.insert(
+            Proposal(
+                space_id=space_id,
+                proposed_by=actor.person_id,
+                proposed_via=actor.client_id,
+                **fields,
+            )
+        )
+    except asyncpg.UniqueViolationError:
+        # Two at once with the same reference
+        raise _already_proposed(None)
     proposal_id = rows[0]["id"]
     await store.audit(
         actor,
@@ -203,6 +259,7 @@ async def approve(
                 None,
                 fields["visibility"] or "public",
                 proposal_id=proposal["id"],
+                origin="conversation" if proposal["origin"] == "conversation" else "manual",
             )
         else:
             entry = await editable_entry(space_id, proposal["entry_id"])

@@ -115,6 +115,10 @@ class ProposalIn(BaseModel):
     url: Url | None = None
     visibility: Visibility | None = None
     note: Note | None = None
+    origin: Literal["manual", "conversation"] = "manual"
+    # Where a bot found it (a thread link, a ticket id). One proposal per
+    # reference per bot, so re-sending is safe
+    reference: str | None = Field(default=None, min_length=1, max_length=500)
 
 
 class ApproveIn(BaseModel):
@@ -240,6 +244,20 @@ def _page(req: Request, default: int = 50) -> tuple[int, int]:
     limit = _int(req.query_params.get("limit"), "limit", default, 1, 200)
     after = _int(req.query_params.get("after"), "after", 0, 0, 2**31 - 1)
     return limit, after
+
+
+async def _refuse_pending_duplicate(req: Request, space: SpaceAccess, question: str):
+    if req.query_params.get("allow_duplicate") == "true":
+        return
+    match = await search_mod.nearest_question(
+        question, await proposals.pending_questions(space.id)
+    )
+    if match and match[1] >= config.DUPLICATE_SIMILARITY:
+        raise ApiError(
+            409,
+            "duplicate_proposal",
+            f"Pending proposal {match[0]} asks nearly the same ({match[1]:.2f})",
+        )
 
 
 async def _refuse_duplicate(
@@ -507,16 +525,35 @@ async def entry_feedback(req: Request):
 
 
 async def create_proposal(req: Request):
+    """People propose through a bot (KB-Acting-As, needs the propose
+    permission). A bot may also propose on its own, say an answer it found in
+    a resolved support thread: that needs ingest, and only creates entries."""
     caller = await authenticate(req)
-    require_person(caller)
-    space = await require(caller, req.path_params["space"], "propose")
+    if caller.person is None:
+        space = await require(caller, req.path_params["space"], "ingest")
+    else:
+        space = await require(caller, req.path_params["space"], "propose")
     data: ProposalIn = await body(req, ProposalIn)
+    if caller.person is None and data.kind != "create":
+        raise ApiError(
+            400, "person_required", "Only people can propose changing or removing entries"
+        )
+    _check_visibility(space, None, data.visibility)
     if data.kind == "create":
         if not data.question or not data.answer:
             raise ApiError(422, "invalid_body", "A new entry needs a question and answer")
         if data.entry_id is not None:
             raise ApiError(422, "invalid_body", "entry_id is only for update and archive")
+        if data.reference:
+            existing = await proposals.by_reference(
+                space.id, caller.client_id, data.reference
+            )
+            if existing:
+                raise ApiError(
+                    409, "already_proposed", f"Proposal {existing} came from this reference"
+                )
         await _refuse_duplicate(req, space, data.question, data.answer)
+        await _refuse_pending_duplicate(req, space, data.question)
     else:
         if data.entry_id is None:
             raise ApiError(422, "invalid_body", f"{data.kind} needs entry_id")
