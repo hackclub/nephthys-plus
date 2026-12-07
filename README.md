@@ -1,6 +1,6 @@
-# Nephthys Plus
+# Nephthys Sharp
 
-Nephthys Plus is the bot powering many support channels in the Hack Club Slack such as #help and #hackclub-ai-help! Below is a guide to set her up for developing and here's a list of some of her features :)
+Nephthys Sharp (Nephthys #) is the bot powering many support channels in the Hack Club Slack such as #help and #hackclub-ai-help, plus a knowledge base of questions and answers that any bot can use. Below is a guide to set her up for developing and here's a list of some of her features :)
 
 ## Features
 
@@ -19,7 +19,7 @@ You can assign yourself to get notified for specific tags on the app home
 
 ### FAQ links
 
-If a program's transcript sets `faq_canvas_id` (the `F...` ID of its FAQ canvas), Nephthys reads the canvas on startup and every 15 minutes. When a new ticket comes in, AI picks the FAQ question that answers it (if any) and replies in the thread with a direct link to it. Each top-level bullet in the canvas is treated as a question, with the bullets nested under it as the answer. Needs `OPENROUTER_API_KEY` and the `files:read` scope.
+If a program's transcript sets `faq_canvas_id` (the `F...` ID of its FAQ canvas), Nephthys reads the canvas on startup and every 15 minutes. When a new ticket comes in, AI picks the FAQ question that answers it (if any) and replies in the thread with a direct link to it. Each top-level bullet in the canvas is treated as a question, with the bullets nested under it as the answer. Needs `AI_API_KEY` and the `files:read` scope.
 
 With the knowledge base on (below), the canvas is also synced into it as a source every 15 minutes, and the nudge searches the knowledge base instead: the AI chooses between the closest public entries, so organisers' entries and approved answers from resolved tickets can nudge too, not just the canvas. Canvas entries still link to their section; entries with no link are quoted in the reply (the `kb_answer_suggestion` text). If the knowledge base is down or empty, the nudge uses the canvas as before. The local classifier (when the decision backend isn't Jev) only knows the canvas's questions, so it keeps using the canvas. Syncing needs the `ingest` grant.
 
@@ -40,10 +40,10 @@ Sometimes it’s nice to be able to do things quickly... Here’s where macros c
 - `?deleteop` - delete only the original post
 - `?stale` - close a stale ticket with a polite message
 - `?tag <tag_name>` - add a team tag to the ticket
-- `?thread` - remove the reaction and all Nephthys+ replies to unclutter duplicates
+- `?thread` - remove the reaction and all Nephthys replies to unclutter duplicates
 - `?shipwrights` - redirect to #ask-the-shipwrights
 - `?hackatime` - redirect to #hackatime-help
-- more to come?? feel free to PR your own into aoishik/nephthys-plus or tell me what you want
+- more to come?? feel free to PR your own into evanxdsouza/nephthys-sharp or tell me what you want
 
 Program-specific macros can be added from the App Home (see below) without touching code.
 
@@ -87,7 +87,7 @@ When you send a message in a help thread, that thread is assigned to you and it 
 - Python (3.13 or later)
 - uv
 - A Slack workspace where you have permissions to install apps
-- Tunneling tool (for local development)
+- A tunneling tool, unless you run the bot in socket mode (see below)
 - A PostgreSQL database (you can run one in Docker using the command below)
 
 ```bash
@@ -100,18 +100,22 @@ For production, see [docs/deployment.md](docs/deployment.md) (Orchard).
 
 1. Go to [https://api.slack.com/apps](https://api.slack.com/apps) and click "Create New App".
 2. Choose "From an app manifest" and select your workspace.
-3. Copy and paste the manifest in `manifest.yml`.
+3. Paste a manifest:
+   - `manifest.yml` for the production-style app, which receives events over HTTP at a public URL.
+   - `manifest.dev.json` for local development. It uses socket mode, so no tunnel is needed.
 4. Review and create the app.
-5. In the "Basic Information" section, note down the `App Id`, `Client Id`, `Client Secret`, `Signing Secret` .
+5. In the "Basic Information" section, note down the `App Id`, `Client Id`, `Client Secret`, `Signing Secret`. For socket mode, also create an app-level token with the `connections:write` scope; it goes in `SLACK_APP_TOKEN`.
 6. Go to "OAuth & Permissions" and install the app to your workspace. Note down the "Bot User OAuth Token".
+
+[docs/slack-dev-test.md](docs/slack-dev-test.md) walks through setting up a dev workspace and checking each feature by hand.
 
 ## Setting up the Project
 
 1. Clone the repository:
 
    ```sh
-   git clone https://github.com/aoishik/nephthys-plus
-   cd nephthys-plus
+   git clone https://github.com/evanxdsouza/nephthys-sharp
+   cd nephthys-sharp
    ```
 
 2. Install dependencies:
@@ -130,40 +134,64 @@ For production, see [docs/deployment.md](docs/deployment.md) (Orchard).
    cp .env.sample .env
    ```
 
-4. Edit the `.env` file and fill in the values:
+4. Edit the `.env` file and fill in the values. [docs/configuration.md](docs/configuration.md) lists every setting.
 
 ## Running the Application
 
-1. Start your tunneling tool and expose the local server. (Not needed in socket mode with `SLACK_APP_TOKEN` set)
+1. If you aren't using socket mode (`SLACK_APP_TOKEN` unset), start your tunneling tool, expose the local server and note the HTTPS URL. Then, in your Slack app's settings:
 
-   Note the HTTPS URL you get.
+   - In "Event Subscriptions" and "Interactivity & Shortcuts", set the request URL to your HTTPS URL followed by `/slack/events`.
+   - In "OAuth & Permissions", set `Redirect URLs` to your HTTPS URL followed by `/slack/oauth_redirect`.
 
-2. Update your Slack app's request URLs:
-
-   - Go to your Slack app's settings.
-   - In "Event Subscriptions" and "Interactivity & Shortcuts", update the request URL to your HTTPS URL followed by `/slack/events`.
-   - In "OAuth & Permissions", update `Redirect URLs` to your HTTPS URL followed by `/slack/oauth_redirect`.
-
-3. MAKE SURE YOU CHANGE THE COMMAND - DO NOT USE THE SAME COMMAND
-4. Install pre-commit hooks:
+2. Install pre-commit hooks:
 
    ```sh
    uv run pre-commit install
    ```
 
-5. Start your database and update the database schema: (change the DB URL if needed)
+3. Start your database and update the database schema (`DATABASE_URL` comes from `.env`):
 
    ```sh
-   DATABASE_URL="postgresql://postgres:postgres@localhost:5432/nephthys+" piccolo migrations forwards nephthys+
+   uv run piccolo migrations forwards all
    ```
 
-6. Start the application:
+4. Start the application:
 
    ```sh
-   nephthys+
+   uv run nephthys
    ```
 
 Your Slack app should now be running and connected to your Slack workspace!
+
+### Running the knowledge base and dashboard
+
+The knowledge base is optional. To run it next to the bot:
+
+1. Create its schema. It uses `KB_DATABASE_URL`, or `DATABASE_URL` if that's unset:
+
+   ```sh
+   PICCOLO_CONF=knowledge.piccolo_conf uv run piccolo migrations forwards knowledge
+   ```
+
+2. Create a space and a client for Nephthys, and make yourself an admin:
+
+   ```sh
+   uv run knowledge space create dev "Dev"
+   uv run knowledge client create nephthys-dev   # prints the API key once
+   uv run knowledge grant nephthys-dev dev read,ingest
+   uv run knowledge client act-as nephthys-dev slack
+   uv run knowledge person admin slack:<your Slack ID>
+   ```
+
+3. Start it (port 3100 by default):
+
+   ```sh
+   uv run --extra local-classifier knowledge serve
+   ```
+
+4. Set `KB_URL=http://localhost:3100`, `KB_API_KEY` (the key from step 2) and `KB_SPACE=dev` in `.env` and restart Nephthys.
+
+The web dashboard needs its own client (`knowledge client create dashboard` and `knowledge client act-as dashboard slack`) and a Hack Club Auth app. Start it with `uv run kb-dashboard` (port 3200); `DASHBOARD_DEV_LOGIN=true` lets you sign in as any Slack ID locally. All its settings are in [docs/knowledge.md](docs/knowledge.md#the-web-dashboard).
 
 ## Contributing
 
@@ -175,15 +203,15 @@ The [#nephthys+-dev](https://hackclub.enterprise.slack.com/archives/C09QR2BH3GE)
 
 ### Scripts
 
-The codebase contains some scripts in the `nephthys+/scripts/` directory to help with development and testing. They are documented below.
+The codebase contains some scripts in the `nephthys/scripts/` directory to help with development and testing. They are documented below.
 
 #### Adding Dummy Data
 
 `add_dummy_data.py` is a script that adds a bunch of dummy (i.e. fake) support ticket records to the database, for stress-testing/performance testing.
 
-Usage: `uv run nephthys+/scripts/add_dummy_data.py <num_records>`
+Usage: `uv run nephthys/scripts/add_dummy_data.py <num_records>`
 
-- Ensure you run it after the `nephthys+` has been run at least once (and once the DB has been initialized)
+- Ensure you run it after `nephthys` has been run at least once (and once the DB has been initialized)
 - It takes a while to run (adding 20k records takes ~50 seconds on my machine)
 - Don't run this in production, obviously
 
