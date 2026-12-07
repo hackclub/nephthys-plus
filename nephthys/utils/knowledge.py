@@ -107,7 +107,9 @@ def default_space(choices: list[str]) -> str | None:
 # --- calls used by the Slack UI ---------------------------------------------
 
 
-async def search(slack_id: str, space: str, query: str, k: int = 8) -> list[dict]:
+async def search(slack_id: str | None, space: str, query: str, k: int = 8) -> list[dict]:
+    """Search as a person, or with slack_id None as Nephthys itself (public
+    entries only, unless the client was given read_internal)."""
     data = await request(
         "GET",
         f"/v1/spaces/{space}/search",
@@ -196,6 +198,19 @@ async def set_member(
         await request(
             "PUT", path, slack_id=slack_id, json={"role": role, "name": name}
         )
+
+
+async def ingest_space() -> str | None:
+    """The space Nephthys adds things to on its own (the FAQ canvas, answers
+    from resolved tickets): KB_SPACE, or the first it has ingest on."""
+    if env.kb_space:
+        return env.kb_space
+    spaces = (await request("GET", "/v1/spaces"))["spaces"]
+    return next((s["slug"] for s in spaces if "ingest" in s["permissions"]), None)
+
+
+async def sync_source(space: str, ref: str, body: dict[str, Any]) -> dict:
+    return await request("PUT", f"/v1/spaces/{space}/sources/{ref}", json=body)
 
 
 # --- webhook ----------------------------------------------------------------

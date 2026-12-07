@@ -21,6 +21,8 @@ You can assign yourself to get notified for specific tags on the app home
 
 If a program's transcript sets `faq_canvas_id` (the `F...` ID of its FAQ canvas), Nephthys reads the canvas on startup and every 15 minutes. When a new ticket comes in, AI picks the FAQ question that answers it (if any) and replies in the thread with a direct link to it. Each top-level bullet in the canvas is treated as a question, with the bullets nested under it as the answer. Needs `OPENROUTER_API_KEY` and the `files:read` scope.
 
+With the knowledge base on (below), the canvas is also synced into it as a source every 15 minutes, and the nudge searches the knowledge base instead: the AI chooses between the closest public entries, so organisers' entries and approved answers from resolved tickets can nudge too, not just the canvas. Canvas entries still link to their section; entries with no link are quoted in the reply (the `kb_answer_suggestion` text). If the knowledge base is down or empty, the nudge uses the canvas as before. The local classifier (when the decision backend isn't Jev) only knows the canvas's questions, so it keeps using the canvas. Syncing needs the `ingest` grant.
+
 If the transcript also sets `faq_events_question` (the canvas question whose answer lists each event followed by its help channel), AI can tell when a question is about one specific event and replies with "hey, is this *event*? if so then ask in *channel*" (the `event_channel_suggestion` text), instead of the generic events link. Programs that don't set it never get this.
 
 ### Macros

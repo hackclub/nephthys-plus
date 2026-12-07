@@ -236,16 +236,9 @@ def parse_json(content: str | None) -> dict[str, Any] | None:
     return value if isinstance(value, dict) else None
 
 
-async def target_space() -> str | None:
-    if env.kb_space:
-        return env.kb_space
-    spaces = (await kb.request("GET", "/v1/spaces"))["spaces"]
-    return next((s["slug"] for s in spaces if "ingest" in s["permissions"]), None)
-
-
 async def propose(ticket: Ticket, question: str, answer: str) -> str:
     try:
-        space = await target_space()
+        space = await kb.ingest_space()
         if not space:
             logging.warning("Nephthys has no space with the ingest grant to propose into")
             return "no space"

@@ -55,6 +55,11 @@ class Transcript(BaseModel):
         description="Sent as a reply in the thread when the AI finds a matching FAQ entry",
     )
 
+    kb_answer_suggestion: str = Field(
+        default=":rac_info: this might answer your question:\n*{question}*\n{answer}",
+        description="Sent as a reply when the knowledge base has an answer that isn't in the FAQ canvas (so there's no section to link). {question} and {answer} are the entry's, already escaped and quoted",
+    )
+
     faq_events_question: str | None = Field(
         default=None,
         description="The FAQ canvas question whose answer lists each event followed by its help channel. When set, the AI can tell people which event's help channel to ask in. Leave unset for programs without such a list",

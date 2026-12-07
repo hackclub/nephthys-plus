@@ -12,6 +12,7 @@ from nephthys.utils.ai import ChoiceQuestion
 from nephthys.utils.ai import decisions
 from nephthys.utils.ai import DecisionsResponse
 from nephthys.utils.ai import StructuredGuidance
+from nephthys.utils import knowledge as kb
 from nephthys.utils.decision_backend import get_decision_backend
 from nephthys.utils.env import env
 from nephthys.utils.local_faq import local_faq_question
@@ -22,11 +23,15 @@ CHANNEL_LINE = re.compile(r"^(?P<name>.*?)\s*#(?P<id>C[A-Z0-9]+)\s*$")
 
 
 class FaqEntry(BaseModel):
-    """A single question in the FAQ canvas."""
+    """A single question in the FAQ canvas, or a knowledge base entry."""
 
     section_id: str
     question: str
     answer: str
+    # Set for knowledge base entries: where to link, if anywhere. Entries
+    # synced from the canvas link to their section; others have no link
+    from_kb: bool = False
+    url: str | None = None
 
 
 class EventChannel(NamedTuple):
@@ -48,6 +53,9 @@ class FaqMatch(NamedTuple):
 faq_entries: list[FaqEntry] = []
 # Only send a heartbeat for the first of several failures in a row
 _last_refresh_failed = False
+_kb_sync_failed = False
+# How many knowledge base entries the AI chooses between for a nudge
+KB_CANDIDATES = 8
 _events_entry_missing = False
 MIN_EVENTS = 3
 
@@ -217,6 +225,7 @@ async def refresh_faq_entries() -> None:
         return
     _last_refresh_failed = False
     faq_entries = entries
+    await sync_canvas_to_kb(canvas_id, entries)
     global _events_entry_missing
     missing = bool(env.transcript.faq_events_question) and events_entry() is None
     if missing and not _events_entry_missing:
@@ -235,9 +244,112 @@ def faq_link_label(entry: FaqEntry) -> str:
     )
 
 
-def faq_section_url(entry: FaqEntry) -> str:
-    """Deep link to a single question in the FAQ canvas."""
+def faq_section_url(entry: FaqEntry) -> str | None:
+    """Deep link to a single question in the FAQ canvas. A knowledge base
+    entry links wherever it says, which may be nowhere."""
+    if entry.from_kb:
+        return entry.url
     return f"{env.transcript.faq_link}?focus_section_id={entry.section_id}"
+
+
+def faq_suggestion_text(entry: FaqEntry) -> str:
+    """The nudge: a link to the entry's FAQ section, or, for a knowledge base
+    entry with no link, the answer itself."""
+    url = faq_section_url(entry)
+    if url:
+        return env.transcript.faq_suggestion.format(
+            url=url.replace("|", "%7C").replace(">", "%3E"),
+            question=faq_link_label(entry),
+        )
+    from nephthys.views.knowledge import esc
+    from nephthys.views.knowledge import quote
+
+    values = {"question": esc(entry.question), "answer": quote(entry.answer, 1500)}
+    # One pass, so a "{answer}" typed into a question stays as it is
+    return re.sub(
+        r"\{(question|answer)\}",
+        lambda m: values[m.group(1)],
+        env.transcript.kb_answer_suggestion,
+    )
+
+
+# --- the knowledge base -----------------------------------------------------
+
+
+async def sync_canvas_to_kb(canvas_id: str, entries: list[FaqEntry]) -> None:
+    """Keeps the canvas's questions in the knowledge base, each linking back
+    to its section. The knowledge base skips the write if nothing changed."""
+    global _kb_sync_failed
+    if not kb.enabled():
+        return
+    try:
+        space = await kb.ingest_space()
+        if not space:
+            raise kb.KBError(403, "forbidden", "no space with the ingest grant")
+        result = await kb.sync_source(
+            space,
+            f"faq-canvas/{canvas_id}",
+            {
+                "format": "qa",
+                "title": f"{env.transcript.program_name} FAQ",
+                "url": env.transcript.faq_link,
+                "entries": [
+                    {
+                        "question": e.question,
+                        "answer": e.answer,
+                        "anchor": e.section_id,
+                        "url": faq_section_url(e),
+                    }
+                    for e in entries
+                ],
+            },
+        )
+    except kb.KBError as e:
+        if not _kb_sync_failed:
+            hint = " (Nephthys needs the ingest grant)" if e.error == "forbidden" else ""
+            logging.error(f"Couldn't sync the FAQ canvas to the knowledge base{hint}: {e}")
+        _kb_sync_failed = True
+        return
+    if _kb_sync_failed or not result["unchanged"]:
+        logging.info(f"Synced the FAQ canvas to the knowledge base: {result}")
+    _kb_sync_failed = False
+
+
+async def kb_candidates(text: str) -> list[FaqEntry] | None:
+    """The knowledge base entries closest to a message, for the AI to choose
+    from. Only public ones: a nudge is posted where anyone can read it. None
+    if the knowledge base is off, unreachable or empty, so the canvas is used
+    instead."""
+    if not kb.enabled():
+        return None
+    space = env.kb_space
+    try:
+        if not space:
+            spaces = (await kb.request("GET", "/v1/spaces"))["spaces"]
+            space = spaces[0]["slug"] if spaces else None
+        if not space:
+            return None
+        hits = await kb.search(None, space, text[:4000], k=KB_CANDIDATES)
+    except kb.KBError as e:
+        logging.warning(f"Knowledge base search failed, using the FAQ canvas: {e}")
+        return None
+    seen: set[str] = set()
+    candidates = []
+    for hit in hits:
+        key = hit["question"].strip().lower()
+        if hit.get("visibility") != "public" or key in seen:
+            continue
+        seen.add(key)
+        candidates.append(
+            FaqEntry(
+                section_id=f"kb:{hit['id']}",
+                question=hit["question"],
+                answer=hit["answer"],
+                from_kb=True,
+                url=hit.get("url"),
+            )
+        )
+    return candidates or None
 
 
 def parse_event_channels(answer: str) -> list[EventChannel]:
@@ -333,8 +445,13 @@ def _confident_choice[T](
     return options.get(choice)
 
 
-async def _jev_match_faq(text: str, not_identity_verified: bool) -> FaqMatch:
-    entries = faq_entries
+def _same_question(a: FaqEntry | None, b: FaqEntry | None) -> bool:
+    return a is not None and b is not None and a.question == b.question
+
+
+async def _jev_match_faq(
+    text: str, not_identity_verified: bool, entries: list[FaqEntry]
+) -> FaqMatch:
     if not entries or not ai_client:
         return FaqMatch()
 
@@ -405,7 +522,7 @@ async def _jev_match_faq(text: str, not_identity_verified: bool) -> FaqMatch:
         if events
         else None
     )
-    if event and (entry is None or entry is events_entry()):
+    if event and (entry is None or _same_question(entry, events_entry())):
         return FaqMatch(event=event)
     return FaqMatch(entry=entry)
 
@@ -419,13 +536,24 @@ async def match_faq(text: str, not_identity_verified: bool = False) -> FaqMatch:
     been identity verified. Only one of the entry and the
     event is returned: a specific FAQ entry wins, but the event's own channel
     beats the generic "support for events" entry. Returns an empty match if
-    nothing is confident enough."""
-    entries = faq_entries
-    if not entries or not text.strip():
+    nothing is confident enough.
+
+    With the knowledge base on, the AI chooses between the knowledge base
+    entries closest to the message (the canvas, organisers' entries, answers
+    from resolved tickets) instead of the whole canvas. The local classifier
+    only knows the canvas's questions, so it keeps using the canvas."""
+    if not text.strip():
         return FaqMatch()
 
     if await get_decision_backend() == "jev":
-        return await _jev_match_faq(text, not_identity_verified)
+        candidates = await kb_candidates(text)
+        if candidates:
+            return await _jev_match_faq(text, not_identity_verified, candidates)
+        return await _jev_match_faq(text, not_identity_verified, faq_entries)
+
+    entries = faq_entries
+    if not entries:
+        return FaqMatch()
 
     events = event_channels()
     question = await local_faq_question(text)
@@ -433,6 +561,6 @@ async def match_faq(text: str, not_identity_verified: bool = False) -> FaqMatch:
         next((e for e in entries if e.question == question), None) if question else None
     )
     event = _regex_event(text, events) if events else None
-    if event and (entry is None or entry is events_entry()):
+    if event and (entry is None or _same_question(entry, events_entry())):
         return FaqMatch(event=event)
     return FaqMatch(entry=entry)

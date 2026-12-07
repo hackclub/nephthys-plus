@@ -33,8 +33,7 @@ from nephthys.utils.auto_reply import matches_slack_id_question
 from nephthys.utils.decision_backend import get_decision_backend
 from nephthys.utils.env import env
 from nephthys.utils.faq import event_suggestion
-from nephthys.utils.faq import faq_link_label
-from nephthys.utils.faq import faq_section_url
+from nephthys.utils.faq import faq_suggestion_text
 from nephthys.utils.faq import match_faq
 from nephthys.utils.flaron import is_not_identity_verified
 from nephthys.utils.local_category import local_category_name
@@ -418,10 +417,7 @@ async def handle_new_question(
 
     suggestion = None
     if faq_match.entry:
-        suggestion = env.transcript.faq_suggestion.format(
-            url=faq_section_url(faq_match.entry),
-            question=faq_link_label(faq_match.entry),
-        )
+        suggestion = faq_suggestion_text(faq_match.entry)
     elif faq_match.event:
         suggestion = event_suggestion(faq_match.event)
     if suggestion:
