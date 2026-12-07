@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import time
 from collections.abc import Mapping
@@ -27,6 +28,8 @@ base_url = (
 ai_client: AsyncOpenAI | None = (
     AsyncOpenAI(api_key=api_key, base_url=base_url) if api_key else None
 )
+
+FALLBACK_MODEL = get_environ("AI_FALLBACK_MODEL", "anthropic/claude-haiku-5.5")
 
 
 def provider_routing(model: str) -> dict[str, Any]:
@@ -110,9 +113,76 @@ async def decisions(
     state: str | dict | list,
     questions: dict[str, ChoiceQuestion],
 ) -> DecisionsResponse:
-    """Asks Typesafe's Jev model (System One) to answer multiple-choice questions.
+    """Asks Typesafe's Jev model (System One) to answer multiple-choice questions,
+    falling back to a text model if Jev fails (e.g. out of credits)."""
+    try:
+        return await _jev_decisions(model, state, questions)
+    except Exception as e:
+        if not ai_client:
+            raise
+        logging.warning(f"Jev failed, falling back to {FALLBACK_MODEL}: {e}")
+        return await _text_decisions(state, questions)
 
-    Hack Club AI proxies this at `<AI_BASE_URL>/jev/systemone`.
+
+async def _text_decisions(
+    state: str | dict | list, questions: dict[str, ChoiceQuestion]
+) -> DecisionsResponse:
+    assert ai_client
+    schema = {
+        "type": "object",
+        "properties": {
+            key: {
+                "type": "object",
+                "properties": {
+                    "choice": {"type": "string", "enum": list(q["criteria"])},
+                    "confidence": {"type": "number"},
+                },
+                "required": ["choice", "confidence"],
+                "additionalProperties": False,
+            }
+            for key, q in questions.items()
+        },
+        "required": list(questions),
+        "additionalProperties": False,
+    }
+    response = await ai_client.chat.completions.create(
+        model=FALLBACK_MODEL,
+        messages=[
+            {
+                "role": "system",
+                "content": "Answer each question by picking exactly one choice from its criteria, using only the state. "
+                "Give confidence from 0 to 1 that the choice is right. Reply with JSON only.",
+            },
+            {
+                "role": "user",
+                "content": json.dumps({"state": state, "questions": questions}),
+            },
+        ],
+        response_format={
+            "type": "json_schema",
+            "json_schema": {"name": "decisions", "strict": True, "schema": schema},
+        },
+        temperature=0,
+        extra_body=provider_routing(FALLBACK_MODEL),
+    )
+    answers = json.loads(response.choices[0].message.content or "{}")
+    usage = response.usage
+    return {
+        "model": FALLBACK_MODEL,
+        "answers": {k: {"type": "choice", **v} for k, v in answers.items()},
+        "usage": {
+            "input_tokens": usage.prompt_tokens if usage else 0,
+            "output_tokens": usage.completion_tokens if usage else 0,
+        },
+    }
+
+
+async def _jev_decisions(
+    model: str,
+    state: str | dict | list,
+    questions: dict[str, ChoiceQuestion],
+) -> DecisionsResponse:
+    """Hack Club AI proxies this at `<AI_BASE_URL>/jev/systemone`.
     Raises `httpx.HTTPStatusError` on API error."""
     if not api_key:
         raise RuntimeError("AI_API_KEY is not set")
