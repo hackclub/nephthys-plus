@@ -1,0 +1,72 @@
+{% extends "base.jinja" %}
+{% block title %}Proposal #{{ p.id }} · Knowledge base{% endblock %}
+{% block content %}
+{% set cur = p.current or {} %}
+<h1>Proposal to {{ kind_labels[p.kind] }}</h1>
+<p class="meta">
+  <span class="tag status-{{ p.status }}">{{ p.status }}</span>
+  <span class="muted">by {% with person = p.proposed_by, via = p.proposed_via %}{% include "_who.jinja" %}{% endwith %} · {{ p.created_at[:16] | replace("T", " ") }}</span>
+  {% if p.origin == "conversation" and p.reference | web_url %}<a href="{{ p.reference | web_url }}" rel="noopener noreferrer">the thread it came from</a>{% endif %}
+</p>
+{% if p.note %}<blockquote class="note"><b>Note:</b> {{ p.note }}</blockquote>{% endif %}
+
+{% if p.kind == "create" %}
+  <div class="compare one"><div><h3>Question</h3><p>{{ p.question }}</p><h3>Answer</h3><div class="answer">{{ p.answer }}</div>{% if p.url | web_url %}<p><a href="{{ p.url | web_url }}" rel="noopener noreferrer">{{ p.url }}</a></p>{% endif %}</div></div>
+{% elif p.kind == "update" %}
+  <div class="compare">
+    <div><h3>Now</h3><p><b>{{ cur.question }}</b></p><div class="answer">{{ cur.answer }}</div></div>
+    <div><h3>Proposed</h3><p><b>{{ p.question if p.question is not none else cur.question }}</b></p><div class="answer">{{ p.answer if p.answer is not none else cur.answer }}</div>
+      {% if p.url is not none and p.url != cur.url %}<p>Link: {{ p.url }}</p>{% endif %}
+      {% if p.visibility and p.visibility != cur.visibility %}<p>Visibility: {{ p.visibility }}</p>{% endif %}
+    </div>
+  </div>
+{% else %}
+  <div class="compare one"><div><h3>Remove</h3><p><b>{{ cur.question }}</b></p><div class="answer">{{ cur.answer }}</div></div></div>
+{% endif %}
+
+{% if p.status != "pending" %}
+  <p class="outcome">{{ p.status | capitalize }}{% if p.reviewed_by %} by {% with person = p.reviewed_by, via = none %}{% include "_who.jinja" %}{% endwith %}{% endif %}{% if p.reviewed_at %} · {{ p.reviewed_at[:10] }}{% endif %}
+    {% if p.review_note %}<br><span class="muted">“{{ p.review_note }}”</span>{% endif %}
+    {% if p.result_entry_id and p.status == "approved" and p.kind != "archive" %}· <a href="/s/{{ space.slug }}/e/{{ p.result_entry_id }}">see the entry</a>{% endif %}
+  </p>
+{% else %}
+  {% if "review" in space.permissions %}
+    <section class="review">
+      <form method="post" action="/s/{{ space.slug }}/p/{{ p.id }}/approve" class="inline-form">
+        <input type="hidden" name="csrf" value="{{ csrf(request) }}">
+        <input name="note" placeholder="Note (optional)" maxlength="2000">
+        <button class="primary">Approve</button>
+      </form>
+      <form method="post" action="/s/{{ space.slug }}/p/{{ p.id }}/reject" class="inline-form">
+        <input type="hidden" name="csrf" value="{{ csrf(request) }}">
+        <input name="note" placeholder="Why? (shown to the proposer)" maxlength="2000">
+        <button class="danger">Reject</button>
+      </form>
+      {% if p.kind != "archive" %}
+      <details>
+        <summary>Edit, then approve</summary>
+        <form method="post" action="/s/{{ space.slug }}/p/{{ p.id }}/approve" class="stack">
+          <input type="hidden" name="csrf" value="{{ csrf(request) }}">
+          <input type="hidden" name="edited" value="1">
+          {% set v = {
+            "question": p.question if p.question is not none else cur.question,
+            "answer": p.answer if p.answer is not none else cur.answer,
+            "url": p.url if p.url is not none else cur.url,
+            "visibility": p.visibility or cur.visibility or "public",
+          } %}
+          {% with required = true %}{% include "_fields.jinja" %}{% endwith %}
+          <input name="note" placeholder="Note (optional)" maxlength="2000">
+          <div class="actions"><button class="primary">Approve with these changes</button></div>
+        </form>
+      </details>
+      {% endif %}
+    </section>
+  {% endif %}
+  {% if mine %}
+    <form method="post" action="/s/{{ space.slug }}/p/{{ p.id }}/withdraw">
+      <input type="hidden" name="csrf" value="{{ csrf(request) }}">
+      <button>Withdraw my proposal</button>
+    </form>
+  {% endif %}
+{% endif %}
+{% endblock %}

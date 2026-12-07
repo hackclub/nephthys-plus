@@ -1,0 +1,9 @@
+{% extends "base.jinja" %}
+{% block content %}
+<section class="center">
+  <h1>Knowledge base</h1>
+  <p class="muted">The questions and answers support bots and helpers use. Sign in to search it, suggest changes, or review them.</p>
+  <p><a class="button primary" href="/login">Sign in with Hack Club</a></p>
+  {% if dev_login %}<p class="muted small"><a href="/dev-login">Development sign-in</a></p>{% endif %}
+</section>
+{% endblock %}

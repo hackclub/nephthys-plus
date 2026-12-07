@@ -1,0 +1,29 @@
+{% extends "base.jinja" %}
+{% block title %}{{ space.slug }} · Knowledge base{% endblock %}
+{% block content %}
+<div class="heading-row">
+  <h1>{{ space.slug }}</h1>
+  <div class="actions">
+    {% if pending %}<a class="button" href="/s/{{ space.slug }}/proposals">{{ pending }} pending {{ "proposal" if pending == 1 else "proposals" }}</a>{% endif %}
+    {% if "propose" in space.permissions %}<a class="button primary" href="/s/{{ space.slug }}/propose">Propose an entry</a>{% endif %}
+  </div>
+</div>
+<form class="search" method="get">
+  <input type="search" name="q" value="{{ query }}" placeholder="Search by question, the way someone would ask it" aria-label="Search" maxlength="1000" autofocus>
+  <button>Search</button>
+</form>
+{% if results is not none %}
+  <h2>{{ results | length }} result{{ "" if results | length == 1 else "s" }} for “{{ query }}”</h2>
+  {% if not results %}<p class="muted">Nothing found. If it should be here, <a href="/s/{{ space.slug }}/propose">propose it</a>.</p>{% endif %}
+  <ul class="entries">{% for e in results %}{% include "_entry_row.jinja" %}{% endfor %}</ul>
+  <p><a href="/s/{{ space.slug }}">All entries</a></p>
+{% else %}
+  <nav class="tabs">
+    <a href="/s/{{ space.slug }}" {% if status == "approved" %}aria-current="page"{% endif %}>Live</a>
+    <a href="/s/{{ space.slug }}?status=archived" {% if status == "archived" %}aria-current="page"{% endif %}>Removed</a>
+  </nav>
+  {% if not entries %}<p class="muted">No entries yet.</p>{% endif %}
+  <ul class="entries">{% for e in entries %}{% include "_entry_row.jinja" %}{% endfor %}</ul>
+  {% if next_after %}<p><a href="?status={{ status }}&after={{ next_after }}">More</a></p>{% endif %}
+{% endif %}
+{% endblock %}

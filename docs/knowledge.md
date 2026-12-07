@@ -63,7 +63,7 @@ So the three places people use it all go through the same API:
 |---|---|---|
 | BTS channel | Nephthys | Subscribes to `proposal.created`; posts each one with Approve / Edit / Reject buttons; a click calls `.../approve` or `.../reject` acting as whoever clicked. On `proposal.approved`/`rejected` it updates the message and tells the proposer. |
 | App Home | Nephthys | A Knowledge tab built from `GET /v1/me` (which spaces, which role), search, and "my proposals"; a modal posts a proposal. Admins also see the pending queue. |
-| Web dashboard | its own client | Logs people in (Hack Club Auth), then calls the API acting as `hca:<id>` (link their Slack identity with `POST /v1/people/{id}/identities` so roles carry over). |
+| Web dashboard | its own client (`dashboard/`) | Logs people in with Hack Club Auth, then calls the API acting as their verified Slack ID (`slack:U…`), so they have the same role as in Slack. See [The web dashboard](#the-web-dashboard). |
 
 A different bot on a different platform gets the same features by doing the
 same three steps.
@@ -100,6 +100,43 @@ uv run --extra local-classifier knowledge serve
 
 In Docker, run the image with `SERVICE=knowledge`. The entrypoint runs the
 knowledge base migrations and starts it on port 3000.
+
+### The web dashboard
+
+`dashboard/` is a small web app for helpers and admins, and another client of
+the API like Nephthys. People sign in with Hack Club Auth (they need a Hack
+Club Slack account) and then:
+
+- everyone with a role sees their spaces, searches, and reads entries
+  (internal ones included)
+- helpers propose new entries, suggest changes and removals, and follow
+  or withdraw their proposals
+- admins review proposals (approve, edit then approve, reject with a note),
+  edit or remove entries directly, and add, promote or remove members
+
+Synced entries (from the FAQ canvas or other sources) are read-only there,
+like everywhere else. Every page asks the API what the person may do, and the
+API checks again on every change.
+
+Its client needs no grants, only permission to act for Slack users:
+
+```bash
+knowledge client create dashboard
+knowledge client act-as dashboard slack
+```
+
+| Variable | | |
+|---|---|---|
+| `KB_URL`, `KB_API_KEY` | Required | The knowledge base, and the dashboard client's key |
+| `HCA_CLIENT_ID`, `HCA_CLIENT_SECRET` | Required | A Hack Club Auth app with the `slack_id` scope; its redirect URL is `<DASHBOARD_BASE_URL>/oauth/callback` |
+| `SESSION_SECRET` | Required in production | Signs the session cookie |
+| `DASHBOARD_BASE_URL` | `http://localhost:<port>` | Where it's served |
+| `DASHBOARD_PORT` | 3200 (3000 in Docker) | |
+| `HCA_BASE_URL` | `https://auth.hackclub.com` | |
+| `DASHBOARD_DEV_LOGIN` | off | `true` adds `/dev-login`, which signs in as any Slack ID. Ignored in production |
+
+Locally: `uv run kb-dashboard`. In Docker, run the image with
+`SERVICE=dashboard`.
 
 ### Spaces, clients and grants
 

@@ -204,8 +204,6 @@ async def edit_approve_view(ack: AsyncAck, body: dict[str, Any], client: AsyncWe
     }
     # An emptied link means no link; other fields are required by the form
     overrides = {k: v for k, v in overrides.items() if v is not None or k == "url"}
-    if overrides.get("url") is None:
-        overrides.pop("url")
     try:
         proposal = await kb.approve(user_id, space, proposal_id, overrides)
     except KBError as e:

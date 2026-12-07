@@ -62,7 +62,12 @@ Answer = Annotated[
         strip_whitespace=True, min_length=1, max_length=config.MAX_ANSWER_CHARS
     ),
 ]
-Url = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
+# Only web links: entries' links are shown as clickable links by bots and
+# the dashboard, so javascript: and the like must never get in
+Url = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, max_length=2000, pattern=r"^https?://[^\s<>]+$"),
+]
 Note = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
 Visibility = Literal["public", "internal"]
 Slug = Annotated[
@@ -612,8 +617,9 @@ async def approve_proposal(req: Request):
     row = await proposals.get(space.id, req.path_params["id"])
     data: ApproveIn = await body(req, ApproveIn)
     overrides = data.model_dump(exclude_unset=True, exclude={"note"})
+    # A null link means no link; everything else needs a value
     for name, value in overrides.items():
-        if value is None:
+        if value is None and name != "url":
             raise ApiError(422, "invalid_body", f"{name} can't be null")
     await proposals.approve(caller.actor, row, overrides, data.note)
     return ok(proposals.proposal_json(await proposals.get(space.id, row["id"])))

@@ -68,6 +68,8 @@ Nephthys is one of its clients. With `KB_URL`, `KB_API_KEY` and `KB_SPACE` set:
 - **Add to knowledge base**: a message shortcut. On a helper's reply in a help thread it proposes the ticket's question with that reply as the answer.
 - **Learning from resolved tickets**: when a ticket is resolved, the AI (`AI_DISTILL_MODEL`) reads the thread and, if helpers gave an answer other people could use, writes it up as a general question and answer. Nephthys proposes it for review in the BTS channel, with a link to the thread. Answers that only applied to that person, threads nobody answered, and questions the knowledge base already has (or has pending) are skipped. Needs the `ingest` grant: `knowledge grant <client> <space> read,ingest`. Turn it off with `KB_DISTILL=false`.
 
+There's also a web dashboard (`dashboard/`, run the image with `SERVICE=dashboard`) where helpers and admins sign in with Hack Club Auth to search, propose, review proposals and manage members. See [docs/knowledge.md](docs/knowledge.md#the-web-dashboard).
+
 Nephthys registers its own webhook with the knowledge base on startup (and checks every 30 minutes), so it hears about new proposals in every space it has access to. It needs `read` on those spaces and permission to act for Slack users: `knowledge grant <client> <space> read` and `knowledge client act-as <client> slack`.
 
 ### Leaderboard

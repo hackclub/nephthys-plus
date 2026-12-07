@@ -1,0 +1,5 @@
+{%- if person -%}
+  {{ person.name or (person.identities | first) or "someone" }}
+{%- elif via -%}
+  {{ via }} (bot)
+{%- else -%}someone{%- endif -%}

@@ -267,10 +267,13 @@ async def approve(
             if proposal["kind"] == "archive":
                 await store.archive_entry(actor, entry, proposal_id=proposal["id"])
             else:
+                # Unset fields stay as they are, except a link the reviewer
+                # cleared on purpose
                 changes = {
                     name: value
                     for name, value in fields.items()
-                    if value is not None and value != entry[name]
+                    if (value is not None or (name == "url" and name in overrides))
+                    and value != entry[name]
                 }
                 if changes:
                     await store.update_entry(

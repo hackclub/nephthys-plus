@@ -15,6 +15,13 @@ if [ "${SERVICE:-nephthys}" = "knowledge" ]; then
   exec knowledge serve
 fi
 
+# ...and the knowledge base's web dashboard when SERVICE=dashboard
+if [ "${SERVICE:-nephthys}" = "dashboard" ]; then
+  echo "[entrypoint/INFO] Starting the knowledge base dashboard"
+  export DASHBOARD_PORT="${DASHBOARD_PORT:-3000}"
+  exec kb-dashboard
+fi
+
 # The trained classifiers are not in the repo. Fetch them from a private place
 # (LOCAL_MODEL_URL/faq_model.pkl and LOCAL_MODEL_URL/category_model.pkl).
 if [ -n "${LOCAL_MODEL_URL:-}" ]; then
