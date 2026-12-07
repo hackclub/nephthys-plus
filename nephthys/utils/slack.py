@@ -22,6 +22,7 @@ from nephthys.actions.create_team_tag import create_team_tag_btn_callback
 from nephthys.actions.create_team_tag import create_team_tag_view_callback
 from nephthys.actions.edit_category_tag import edit_category_tag_btn_callback
 from nephthys.actions.edit_category_tag import edit_category_tag_view_callback
+from nephthys.actions import knowledge as kb_actions
 from nephthys.actions.manage_anchor import approve_anchor_callback
 from nephthys.actions.manage_anchor import open_propose_anchor_modal
 from nephthys.actions.manage_anchor import propose_anchor_view_callback
@@ -470,6 +471,23 @@ async def anchor_propose_form(
     ack: AsyncAck, body: Dict[str, Any], client: AsyncWebClient
 ):
     await propose_anchor_view_callback(ack, body, client)
+
+
+# Knowledge base: review buttons (BTS channel and App Home), modals, shortcut
+app.action("kb-approve")(kb_actions.approve_callback)
+app.action("kb-edit")(kb_actions.edit_callback)
+app.action("kb-reject")(kb_actions.reject_callback)
+app.action("kb-withdraw")(kb_actions.withdraw_callback)
+app.action("kb-open-propose")(kb_actions.open_propose_callback)
+app.action("kb-open-search")(kb_actions.open_search_callback)
+app.action("kb-open-members")(kb_actions.open_members_callback)
+app.action("kb-suggest")(kb_actions.suggest_callback)
+app.view("kb-edit-approve")(kb_actions.edit_approve_view)
+app.view("kb-reject-confirm")(kb_actions.reject_view)
+app.view("kb-propose")(kb_actions.propose_view)
+app.view("kb-search")(kb_actions.search_view)
+app.view("kb-members")(kb_actions.members_view)
+app.shortcut("kb-add-from-message")(kb_actions.message_shortcut)
 
 
 # adding resolve confrimation

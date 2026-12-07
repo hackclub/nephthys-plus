@@ -31,6 +31,9 @@ These should always be configured.
 | `HELPER_OAUTH_CLIENT_ID` | Optional | Slack app client ID. With `HELPER_OAUTH_CLIENT_SECRET` and `TOKEN_ENCRYPTION_KEY`, enables helper OAuth: helpers connect from the App Home dashboard or on joining the bts channel so macros can delete their own trigger messages. Add `BASE_URL/slack/oauth/callback` as a redirect URL in the Slack app | _N/A_ |
 | `HELPER_OAUTH_CLIENT_SECRET` | Optional | Slack app client secret | _N/A_ |
 | `TOKEN_ENCRYPTION_KEY` | Optional | Fernet key used to encrypt stored helper tokens | _N/A_ |
+| `KB_URL` | Optional | URL of the [knowledge base](knowledge.md) service. With `KB_API_KEY`, turns on the Knowledge tab, BTS review messages and the "Add to knowledge base" shortcut | _Unset_ (off) |
+| `KB_API_KEY` | Optional | This bot's knowledge base API key (`knowledge client create <name>`) | _Unset_ |
+| `KB_SPACE` | Optional | The knowledge base space proposals go to by default, e.g. `summer-of-making` | _Unset_ (the first space you can use) |
 
 ## Custom program text
 

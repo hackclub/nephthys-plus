@@ -13,7 +13,15 @@
         "bot_user": {
             "display_name": "helper heidi",
             "always_online": false
-        }
+        },
+        "shortcuts": [
+            {
+                "name": "Add to knowledge base",
+                "type": "message",
+                "callback_id": "kb-add-from-message",
+                "description": "Propose this message as a knowledge base answer"
+            }
+        ]
     },
     "oauth_config": {
         "scopes": {
@@ -23,7 +31,7 @@
                 "files:read",
                 "search:read"
             ],
-          "bot": [
+            "bot": [
                 "channels:history",
                 "metadata.message:read",
                 "channels:read",

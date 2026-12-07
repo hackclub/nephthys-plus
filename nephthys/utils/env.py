@@ -186,6 +186,13 @@ class Environment:
 
         self.port = int(os.environ.get("PORT", 3000))
 
+        # The knowledge base service (knowledge/). Both must be set to turn on
+        # the Knowledge tab, the BTS review messages and the message shortcut.
+        self.kb_url = (os.environ.get("KB_URL") or "").rstrip("/") or None
+        self.kb_api_key = os.environ.get("KB_API_KEY") or None
+        # The space new proposals go to by default, e.g. summer-of-making
+        self.kb_space = os.environ.get("KB_SPACE") or None
+
         self.slack_heartbeat_channel = os.environ.get("SLACK_HEARTBEAT_CHANNEL")
 
         # Stale ticket auto-close: number of days of inactivity before closing

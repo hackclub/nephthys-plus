@@ -18,6 +18,8 @@ from nephthys.utils.anchor import ensure_latest as ensure_anchor_latest
 from nephthys.utils.delete_thread import process_queue
 from nephthys.utils.env import env
 from nephthys.utils.faq import refresh_faq_entries
+from nephthys.utils.knowledge import enabled as kb_enabled
+from nephthys.utils.knowledge import ensure_webhook as ensure_kb_webhook
 from nephthys.utils.logging import parse_level_name
 from nephthys.utils.logging import send_heartbeat
 from nephthys.utils.logging import setup_otel_logging
@@ -84,6 +86,15 @@ async def main(_app: Starlette):
                 "interval",
                 minutes=15,
                 max_instances=1,
+            )
+        if kb_enabled():
+            # Picks up spaces Nephthys was given access to since it started
+            scheduler.add_job(
+                ensure_kb_webhook,
+                "interval",
+                minutes=30,
+                max_instances=1,
+                next_run_time=datetime.now(),
             )
         scheduler.start()
 

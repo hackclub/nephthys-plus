@@ -2,6 +2,19 @@
 echo "[entrypoint/INFO] Initialising"
 set -eu
 
+# The same image runs the knowledge base when SERVICE=knowledge
+if [ "${SERVICE:-nephthys}" = "knowledge" ]; then
+  if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
+    echo "[entrypoint/INFO] Running knowledge base migrations"
+    PICCOLO_CONF=knowledge.piccolo_conf piccolo migrations forwards knowledge --trace
+  fi
+  echo "[entrypoint/INFO] Starting the knowledge base"
+  # Port 3000 inside the container so the image's HEALTHCHECK works for both
+  export KB_PORT="${KB_PORT:-3000}"
+  export KB_EMBED_CACHE="${KB_EMBED_CACHE:-/app/models/embed}"
+  exec knowledge serve
+fi
+
 # The trained classifiers are not in the repo. Fetch them from a private place
 # (LOCAL_MODEL_URL/faq_model.pkl and LOCAL_MODEL_URL/category_model.pkl).
 if [ -n "${LOCAL_MODEL_URL:-}" ]; then

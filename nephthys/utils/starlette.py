@@ -14,6 +14,7 @@ from starlette_exporter import PrometheusMiddleware
 
 from nephthys.__main__ import main
 from nephthys.api.auth import InvalidAPIKeyError
+from nephthys.api.knowledge_webhook import kb_webhook
 from nephthys.api.lobby.hack_club_auth import authorize
 from nephthys.api.lobby.hack_club_auth import log_in
 from nephthys.api.lobby.hack_club_auth import log_out
@@ -115,6 +116,7 @@ app = Starlette(
         Route(path="/api/tickets", endpoint=tickets_list, methods=["GET"]),
         Route(path="/api/ticket", endpoint=ticket_info, methods=["GET"]),
         Route(path="/health", endpoint=health, methods=["GET"]),
+        Route(path="/kb/webhook", endpoint=kb_webhook, methods=["POST"]),
         Route(path="/metrics", endpoint=metrics, methods=["GET"]),
         Route(path="/oauth/callback", endpoint=authorize, methods=["GET"]),
         Route(path="/slack/oauth/callback", endpoint=slack_oauth_callback),

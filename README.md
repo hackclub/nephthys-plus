@@ -55,6 +55,18 @@ The anchor is a message Nephthys keeps pinned at the bottom of the help channel 
 
 Because the anchor is so visible, changing it goes through a helper approval gate rather than letting any one helper edit it directly. From the **Anchor** tab on the bot's App Home, a helper proposes new anchor text (or proposes turning the anchor on/off); the change only goes live once `ANCHOR_APPROVALS_REQUIRED` distinct helpers (default 3, the proposer counts as one) have approved it, and each proposal and approval is announced in the team channel. Any helper can reject a pending proposal, a new proposal replaces the old one, and a proposal left unapproved for `ANCHOR_PROPOSAL_EXPIRY_DAYS` (default 21) is discarded. Turning the anchor off also removes the pinned message.
 
+### Knowledge base
+
+`knowledge/` is a separate service in this repo: a knowledge base of questions and answers, built from FAQ documents and entries organisers write, that any bot can search and update over an HTTP API with its own scoped API keys. See [docs/knowledge.md](docs/knowledge.md).
+
+Nephthys is one of its clients. With `KB_URL`, `KB_API_KEY` and `KB_SPACE` set:
+
+- **BTS channel**: every proposal is posted with Approve, Edit and approve, and Reject buttons. Only admins of that space can use them; the message updates with the outcome, and the proposer gets a DM.
+- **App Home → Knowledge**: search, propose an entry, your pending proposals (with Withdraw), the review queue for admins, and Manage access for admins to make people helpers or admins.
+- **Add to knowledge base**: a message shortcut. On a helper's reply in a help thread it proposes the ticket's question with that reply as the answer.
+
+Nephthys registers its own webhook with the knowledge base on startup (and checks every 30 minutes), so it hears about new proposals in every space it has access to. It needs `read` on those spaces and permission to act for Slack users: `knowledge grant <client> <space> read` and `knowledge client act-as <client> slack`.
+
 ### Leaderboard
 
 At midnight UK time each day, you get to see the stats for the day in the team channel, as well as a summary of open tickets that are over 10 days old or haven't had a message in 3 days.

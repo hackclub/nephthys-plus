@@ -283,3 +283,14 @@ class APIKey(Table, tablename="api_key"):
     api_key_hash = Bytea(unique=True)
     api_key_censored = Text()
     created_at = Timestamptz(default=TimestamptzNow())
+
+
+class KbProposalMessage(Table, tablename="kb_proposal_message"):
+    """The BTS channel message for a knowledge base proposal, so it can be
+    updated when the proposal is approved, rejected or withdrawn."""
+
+    id = Serial(primary_key=True, unique=True)
+    space = Text()
+    proposal_id = Integer()
+    channel_id = Text()
+    ts = Text()
