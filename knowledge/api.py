@@ -1,5 +1,4 @@
-"""The knowledge base HTTP API. See docs/knowledge.md for the full reference."""
-
+# The knowledge base HTTP API. See docs/knowledge.md for the full reference.
 import asyncio
 import contextlib
 import logging

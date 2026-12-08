@@ -1,7 +1,6 @@
-"""The dashboard's pages. Every page asks the knowledge base, as the
-signed-in person, what they may see and do; the knowledge base enforces it
-again on every change, so nothing here is trusted for permissions."""
-
+# The dashboard's pages. Every page asks the knowledge base, as the
+# signed-in person, what they may see and do; the knowledge base enforces it
+# again on every change, so nothing here is trusted for permissions.
 import contextlib
 import re
 from pathlib import Path

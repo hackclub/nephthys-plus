@@ -1,9 +1,8 @@
-"""Signing in with Hack Club Auth, sessions and CSRF tokens.
-
-The session cookie holds the person's Slack ID, which Hack Club Auth
-verified. Everything else (their spaces and roles) comes from the knowledge
-base on each request, so a role change takes effect at once."""
-
+# Signing in with Hack Club Auth, sessions and CSRF tokens.
+#
+# The session cookie holds the person's Slack ID, which Hack Club Auth
+# verified. Everything else (their spaces and roles) comes from the knowledge
+# base on each request, so a role change takes effect at once.
 import logging
 import re
 import secrets

@@ -1,13 +1,12 @@
-"""Turns resolved tickets into knowledge base proposals.
-
-When a ticket is resolved, the thread goes to the AI, which decides whether
-it holds an answer worth keeping and, if so, writes it up as a general
-question and answer. That becomes a proposal from Nephthys itself (the
-knowledge base's ingest grant), so admins review it in the BTS channel like
-any other. The thread's link is the proposal's reference, so a ticket that is
-reopened and resolved again isn't proposed twice, and the knowledge base
-turns away anything that repeats an entry or a pending proposal."""
-
+# Turns resolved tickets into knowledge base proposals.
+#
+# When a ticket is resolved, the thread goes to the AI, which decides whether
+# it holds an answer worth keeping and, if so, writes it up as a general
+# question and answer. That becomes a proposal from Nephthys itself (the
+# knowledge base's ingest grant), so admins review it in the BTS channel like
+# any other. The thread's link is the proposal's reference, so a ticket that is
+# reopened and resolved again isn't proposed twice, and the knowledge base
+# turns away anything that repeats an entry or a pending proposal.
 import asyncio
 import json
 import logging
@@ -98,7 +97,9 @@ async def distill(ticket_id: int) -> str:
     happened, for logs and tests."""
     from nephthys.actions.resolve import is_junk_post
 
-    ticket = await Ticket.objects(Ticket.opened_by).where(Ticket.id == ticket_id).first()
+    ticket = (
+        await Ticket.objects(Ticket.opened_by).where(Ticket.id == ticket_id).first()
+    )
     if ticket is None or ticket.status != TicketStatus.CLOSED:
         return "not closed"
     if is_junk_post(ticket.description):
@@ -240,7 +241,9 @@ async def propose(ticket: Ticket, question: str, answer: str) -> str:
     try:
         space = await kb.ingest_space()
         if not space:
-            logging.warning("Nephthys has no space with the ingest grant to propose into")
+            logging.warning(
+                "Nephthys has no space with the ingest grant to propose into"
+            )
             return "no space"
         link = await env.slack_client.chat_getPermalink(
             channel=env.slack_help_channel, message_ts=ticket.msg_ts

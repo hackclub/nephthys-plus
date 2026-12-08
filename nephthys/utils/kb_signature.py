@@ -1,7 +1,6 @@
-"""Checks the signature the knowledge base puts on webhook requests:
-`KB-Signature: t=<unix time>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">`.
-Kept free of Nephthys imports so it's easy to test."""
-
+# Checks the signature the knowledge base puts on webhook requests:
+# `KB-Signature: t=<unix time>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">`.
+# Kept free of Nephthys imports so it's easy to test.
 import hashlib
 import hmac
 import time
@@ -14,9 +13,7 @@ def verify_signature(
 ) -> bool:
     if not secret or not header:
         return False
-    parts = dict(
-        part.split("=", 1) for part in header.split(",") if "=" in part
-    )
+    parts = dict(part.split("=", 1) for part in header.split(",") if "=" in part)
     try:
         timestamp = int(parts["t"])
     except (KeyError, ValueError):

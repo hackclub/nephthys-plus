@@ -1,5 +1,4 @@
-"""Calls to the knowledge base, always as the signed-in person."""
-
+# Calls to the knowledge base, always as the signed-in person.
 from typing import Any
 
 import httpx

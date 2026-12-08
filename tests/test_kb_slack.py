@@ -82,7 +82,12 @@ def test_update_shows_before_and_after():
         "question": None,
         "answer": "Two weeks",
         "visibility": None,
-        "current": {"question": "How long?", "answer": "One week", "url": None, "visibility": "public"},
+        "current": {
+            "question": "How long?",
+            "answer": "One week",
+            "url": None,
+            "visibility": "public",
+        },
     }
     text = _text(views.proposal_blocks(update, review_buttons=False))
     assert "Answer now" in text and "One week" in text
@@ -101,7 +106,9 @@ def test_form_value_reads_each_input_kind():
     values = {
         "question": {"question": {"type": "plain_text_input", "value": "  Hi?  "}},
         "url": {"url": {"type": "plain_text_input", "value": None}},
-        "space": {"space": {"type": "static_select", "selected_option": {"value": "som"}}},
+        "space": {
+            "space": {"type": "static_select", "selected_option": {"value": "som"}}
+        },
         "users": {"users": {"type": "multi_users_select", "selected_users": ["U1"]}},
     }
     assert views.form_value(values, "question") == "Hi?"
@@ -112,8 +119,19 @@ def test_form_value_reads_each_input_kind():
 
 
 def test_propose_modal_carries_kind_and_entry():
-    entry = {"id": 3, "space": "som", "question": "Q", "answer": "A", "url": None, "visibility": "public"}
+    entry = {
+        "id": 3,
+        "space": "som",
+        "question": "Q",
+        "answer": "A",
+        "url": None,
+        "visibility": "public",
+    }
     modal = views.propose_modal(["som"], "som", kind="archive", entry=entry)
-    assert json.loads(modal["private_metadata"]) == {"kind": "archive", "entry_id": 3, "space": "som"}
+    assert json.loads(modal["private_metadata"]) == {
+        "kind": "archive",
+        "entry_id": 3,
+        "space": "som",
+    }
     assert not [b for b in modal["blocks"] if b.get("block_id") == "answer"]
     assert len(modal["title"]["text"]) <= 24

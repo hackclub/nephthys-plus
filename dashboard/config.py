@@ -6,7 +6,9 @@ ENVIRONMENT = os.environ.get("DASHBOARD_ENVIRONMENT") or os.environ.get(
 )
 PRODUCTION = ENVIRONMENT == "production"
 PORT = int(os.environ.get("DASHBOARD_PORT", "3200"))
-BASE_URL = (os.environ.get("DASHBOARD_BASE_URL") or f"http://localhost:{PORT}").rstrip("/")
+BASE_URL = (os.environ.get("DASHBOARD_BASE_URL") or f"http://localhost:{PORT}").rstrip(
+    "/"
+)
 
 # The knowledge base, and this dashboard's own API key for it. The key needs
 # no grants, only permission to act for Slack users:

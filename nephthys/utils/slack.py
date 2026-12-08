@@ -13,6 +13,7 @@ from slack_bolt.async_app import AsyncApp
 from slack_bolt.context.ack.async_ack import AsyncAck
 from slack_sdk.web.async_client import AsyncWebClient
 
+from nephthys.actions import knowledge as kb_actions
 from nephthys.actions.ask_ai import ask_ai
 from nephthys.actions.assign_category_tag import assign_category_tag_callback
 from nephthys.actions.assign_team_tag import assign_team_tag_callback
@@ -22,7 +23,6 @@ from nephthys.actions.create_team_tag import create_team_tag_btn_callback
 from nephthys.actions.create_team_tag import create_team_tag_view_callback
 from nephthys.actions.edit_category_tag import edit_category_tag_btn_callback
 from nephthys.actions.edit_category_tag import edit_category_tag_view_callback
-from nephthys.actions import knowledge as kb_actions
 from nephthys.actions.manage_anchor import approve_anchor_callback
 from nephthys.actions.manage_anchor import open_propose_anchor_modal
 from nephthys.actions.manage_anchor import propose_anchor_view_callback

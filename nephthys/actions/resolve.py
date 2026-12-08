@@ -13,9 +13,9 @@ from slack_sdk.web.async_client import AsyncWebClient
 from nephthys.database.enums import TicketStatus
 from nephthys.database.tables import Ticket
 from nephthys.database.tables import User
+from nephthys.utils import kb_distill
 from nephthys.utils.ai import decisions
 from nephthys.utils.decision_backend import get_decision_backend
-from nephthys.utils import kb_distill
 from nephthys.utils.delete_thread import add_thread_to_delete_queue
 from nephthys.utils.env import env
 from nephthys.utils.permissions import can_resolve

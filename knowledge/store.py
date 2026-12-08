@@ -1,6 +1,5 @@
-"""Writes to the knowledge base. Every write is recorded in kb_audit, and the
-ones other bots may care about are emitted as events for webhooks."""
-
+# Writes to the knowledge base. Every write is recorded in kb_audit, and the
+# ones other bots may care about are emitted as events for webhooks.
 from dataclasses import dataclass
 from datetime import datetime
 from datetime import UTC

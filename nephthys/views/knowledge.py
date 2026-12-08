@@ -1,10 +1,9 @@
-"""Block Kit for the knowledge base: proposal messages, modals, search results.
-No Nephthys imports, so it's easy to test.
-
-Everything that came from the knowledge base is user-written text, so it's
-escaped before it goes into mrkdwn: a proposal containing <!channel> must not
-ping the BTS channel."""
-
+# Block Kit for the knowledge base: proposal messages, modals, search results.
+# No Nephthys imports, so it's easy to test.
+#
+# Everything that came from the knowledge base is user-written text, so it's
+# escaped before it goes into mrkdwn: a proposal containing <!channel> must not
+# ping the BTS channel.
 import json
 import re
 from typing import Any
@@ -48,11 +47,17 @@ def person_ref(person: dict[str, Any] | None) -> str:
 
 
 def _section(text: str) -> dict:
-    return {"type": "section", "text": {"type": "mrkdwn", "text": clip(text, SECTION_LIMIT)}}
+    return {
+        "type": "section",
+        "text": {"type": "mrkdwn", "text": clip(text, SECTION_LIMIT)},
+    }
 
 
 def _context(text: str) -> dict:
-    return {"type": "context", "elements": [{"type": "mrkdwn", "text": clip(text, SECTION_LIMIT)}]}
+    return {
+        "type": "context",
+        "elements": [{"type": "mrkdwn", "text": clip(text, SECTION_LIMIT)}],
+    }
 
 
 def _button(text: str, action_id: str, value: str, style: str | None = None) -> dict:
@@ -88,14 +93,20 @@ def reference_link(proposal: dict[str, Any]) -> str | None:
     ref = proposal.get("reference") or ""
     if not re.fullmatch(r"https://[^\s<>|]+", ref):
         return None
-    label = "the thread it came from" if proposal.get("origin") == "conversation" else "source"
+    label = (
+        "the thread it came from"
+        if proposal.get("origin") == "conversation"
+        else "source"
+    )
     return f"<{esc(ref)}|{label}>"
 
 
 def proposal_summary(proposal: dict[str, Any]) -> str:
     """Plain-text fallback for notifications."""
     kind = KIND_LABELS.get(proposal["kind"], proposal["kind"])
-    subject = proposal.get("question") or (proposal.get("current") or {}).get("question")
+    subject = proposal.get("question") or (proposal.get("current") or {}).get(
+        "question"
+    )
     return f"Knowledge base proposal to {kind}: {clip(subject or '', 150)}"
 
 
@@ -143,7 +154,9 @@ def proposal_blocks(
     details = []
     visibility = proposal.get("visibility")
     if visibility and visibility != current.get("visibility"):
-        details.append("visible to helpers only" if visibility == "internal" else "public")
+        details.append(
+            "visible to helpers only" if visibility == "internal" else "public"
+        )
     if proposal.get("url") and proposal.get("url") != current.get("url"):
         details.append(f"link: {esc(proposal['url'])}")
     if proposal.get("entry_id"):
@@ -174,7 +187,9 @@ def proposal_blocks(
             _button(":x: Reject", "kb-reject", value, "danger"),
         ]
     if withdraw_button:
-        buttons.append(_button(":leftwards_arrow_with_hook: Withdraw", "kb-withdraw", value))
+        buttons.append(
+            _button(":leftwards_arrow_with_hook: Withdraw", "kb-withdraw", value)
+        )
     if buttons:
         blocks.append({"type": "actions", "elements": buttons})
     return blocks
@@ -278,8 +293,14 @@ def entry_fields(
     return [
         _text_input("question", "Question", initial=question, max_length=1000),
         _text_input("answer", "Answer", initial=answer, multiline=True),
-        _text_input("url", "Link", initial=url, optional=True, max_length=2000,
-                    hint="Where to read more, if anywhere"),
+        _text_input(
+            "url",
+            "Link",
+            initial=url,
+            optional=True,
+            max_length=2000,
+            hint="Where to read more, if anywhere",
+        ),
         _visibility_input(visibility),
     ]
 
@@ -302,7 +323,9 @@ def propose_modal(
     else:
         blocks.append(_space_select(spaces, default_space))
     if kind == "archive":
-        blocks.append(_section(f"*Remove this entry?*\n{quote((entry or {}).get('question'))}"))
+        blocks.append(
+            _section(f"*Remove this entry?*\n{quote((entry or {}).get('question'))}")
+        )
     else:
         blocks += entry_fields(
             question=(entry or {}).get("question", question),
@@ -311,10 +334,19 @@ def propose_modal(
             visibility=(entry or {}).get("visibility", "public"),
         )
     blocks.append(
-        _text_input("note", "Note for the reviewer", optional=True, multiline=True,
-                    max_length=2000)
+        _text_input(
+            "note",
+            "Note for the reviewer",
+            optional=True,
+            multiline=True,
+            max_length=2000,
+        )
     )
-    titles = {"create": "Propose an entry", "update": "Suggest a change", "archive": "Suggest removing"}
+    titles = {
+        "create": "Propose an entry",
+        "update": "Suggest a change",
+        "archive": "Suggest removing",
+    }
     return _modal(
         titles[kind],
         blocks,
@@ -342,8 +374,13 @@ def edit_approve_modal(proposal: dict[str, Any]) -> dict:
             url=pick("url"),
             visibility=pick("visibility") or "public",
         ),
-        _text_input("note", "Note to the proposer", optional=True, multiline=True,
-                    max_length=2000),
+        _text_input(
+            "note",
+            "Note to the proposer",
+            optional=True,
+            multiline=True,
+            max_length=2000,
+        ),
     ]
     return _modal(
         "Edit and approve",
@@ -359,8 +396,13 @@ def reject_modal(proposal: dict[str, Any]) -> dict:
         "Reject proposal",
         [
             _section(esc(proposal_summary(proposal))),
-            _text_input("note", "Why? (sent to the proposer)", optional=True,
-                        multiline=True, max_length=2000),
+            _text_input(
+                "note",
+                "Why? (sent to the proposer)",
+                optional=True,
+                multiline=True,
+                max_length=2000,
+            ),
         ],
         callback_id="kb-reject-confirm",
         submit="Reject",
@@ -402,8 +444,14 @@ def search_modal(
                     "type": "overflow",
                     "action_id": "kb-suggest",
                     "options": [
-                        _option("Suggest a change", f"update:{result['space']}:{result['id']}"),
-                        _option("Suggest removing", f"archive:{result['space']}:{result['id']}"),
+                        _option(
+                            "Suggest a change",
+                            f"update:{result['space']}:{result['id']}",
+                        ),
+                        _option(
+                            "Suggest removing",
+                            f"archive:{result['space']}:{result['id']}",
+                        ),
                     ],
                 }
             blocks.append(section)

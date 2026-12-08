@@ -4,12 +4,12 @@ import hmac
 import pytest
 
 from knowledge.auth import ADMIN_PERMISSIONS
-from knowledge.auth import HELPER_PERMISSIONS
 from knowledge.auth import ApiError
-from knowledge.auth import SpaceAccess
+from knowledge.auth import HELPER_PERMISSIONS
 from knowledge.auth import parse_identity
-from knowledge.events import MAX_BACKOFF_SECONDS
+from knowledge.auth import SpaceAccess
 from knowledge.events import backoff_seconds
+from knowledge.events import MAX_BACKOFF_SECONDS
 from knowledge.events import sign
 
 

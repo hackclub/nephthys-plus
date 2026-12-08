@@ -1,7 +1,6 @@
-"""Sentence embeddings for semantic search, via fastembed (the same bge model the
-local classifiers in Nephthys use). If fastembed is missing or KB_EMBEDDINGS is
-off, everything here returns None and search falls back to full-text only."""
-
+# Sentence embeddings for semantic search, via fastembed (the same bge model the
+# local classifiers in Nephthys use). If fastembed is missing or KB_EMBEDDINGS is
+# off, everything here returns None and search falls back to full-text only.
 import asyncio
 import logging
 import threading

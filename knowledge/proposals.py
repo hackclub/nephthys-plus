@@ -1,9 +1,8 @@
-"""Helpers propose changes; admins approve or reject them.
-
-A proposal is one of: create an entry, update an entry, archive an entry.
-Approving applies it (an admin may adjust the text first) in the same
-transaction that marks it approved, so it can't be applied twice."""
-
+# Helpers propose changes; admins approve or reject them.
+#
+# A proposal is one of: create an entry, update an entry, archive an entry.
+# Approving applies it (an admin may adjust the text first) in the same
+# transaction that marks it approved, so it can't be applied twice.
 from typing import Any
 
 import asyncpg
@@ -259,7 +258,9 @@ async def approve(
                 None,
                 fields["visibility"] or "public",
                 proposal_id=proposal["id"],
-                origin="conversation" if proposal["origin"] == "conversation" else "manual",
+                origin="conversation"
+                if proposal["origin"] == "conversation"
+                else "manual",
             )
         else:
             entry = await editable_entry(space_id, proposal["entry_id"])

@@ -1,27 +1,25 @@
-"""Who is calling, and what they may do.
-
-Every request is made by a client (a bot, a tool, the dashboard) with its own
-`kb_` API key; only a SHA-256 of the key is stored.
-
-A client acts either as itself or for a person:
-
-- As itself, its grants decide: read (public entries), read_internal, write,
-  ingest, per space.
-- For a person, it sends `KB-Acting-As: <provider>:<id>` (e.g. slack:U0123),
-  and that person's role decides, whichever client they came through. A client
-  may only act for providers an operator allowed it (`act_as_providers`), so a
-  Discord bot can't claim to be a Slack user.
-
-People's roles:
-- helper in a space: read it (internal entries too), propose changes
-- admin in a space: everything in it, including reviewing proposals and
-  managing members
-- global admin (kb_person.is_admin): admin of every space, and manages people
-
-A space the caller has no access to is a 404, so the API doesn't reveal which
-spaces exist.
-"""
-
+# Who is calling, and what they may do.
+#
+# Every request is made by a client (a bot, a tool, the dashboard) with its own
+# `kb_` API key; only a SHA-256 of the key is stored.
+#
+# A client acts either as itself or for a person:
+#
+# - As itself, its grants decide: read (public entries), read_internal, write,
+#   ingest, per space.
+# - For a person, it sends `KB-Acting-As: <provider>:<id>` (e.g. slack:U0123),
+#   and that person's role decides, whichever client they came through. A client
+#   may only act for providers an operator allowed it (`act_as_providers`), so a
+#   Discord bot can't claim to be a Slack user.
+#
+# People's roles:
+# - helper in a space: read it (internal entries too), propose changes
+# - admin in a space: everything in it, including reviewing proposals and
+#   managing members
+# - global admin (kb_person.is_admin): admin of every space, and manages people
+#
+# A space the caller has no access to is a 404, so the API doesn't reveal which
+# spaces exist.
 import re
 import secrets
 from dataclasses import dataclass
@@ -71,7 +69,9 @@ def parse_identity(raw: str) -> tuple[str, str]:
     match = _IDENTITY.match(raw.strip())
     if not match:
         raise ApiError(
-            400, "invalid_identity", "Identities look like provider:id, e.g. slack:U0123"
+            400,
+            "invalid_identity",
+            "Identities look like provider:id, e.g. slack:U0123",
         )
     return match.group(1), match.group(2)
 
@@ -256,7 +256,9 @@ class Searchable:
     internal_ids: list[int]
 
 
-async def searchable(caller: Caller, space: SpaceAccess, include_parents: bool) -> Searchable:
+async def searchable(
+    caller: Caller, space: SpaceAccess, include_parents: bool
+) -> Searchable:
     """The space plus, if asked, every ancestor the caller can read."""
     allowed = await spaces(caller)
     chosen = [space]

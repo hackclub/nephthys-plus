@@ -7,12 +7,12 @@ from httpx import HTTPStatusError
 from pydantic import BaseModel
 from slack_sdk.web.async_client import AsyncWebClient
 
+from nephthys.utils import knowledge as kb
 from nephthys.utils.ai import ai_client
 from nephthys.utils.ai import ChoiceQuestion
 from nephthys.utils.ai import decisions
 from nephthys.utils.ai import DecisionsResponse
 from nephthys.utils.ai import StructuredGuidance
-from nephthys.utils import knowledge as kb
 from nephthys.utils.decision_backend import get_decision_backend
 from nephthys.utils.env import env
 from nephthys.utils.local_faq import local_faq_question
@@ -306,8 +306,12 @@ async def sync_canvas_to_kb(canvas_id: str, entries: list[FaqEntry]) -> None:
         )
     except kb.KBError as e:
         if not _kb_sync_failed:
-            hint = " (Nephthys needs the ingest grant)" if e.error == "forbidden" else ""
-            logging.error(f"Couldn't sync the FAQ canvas to the knowledge base{hint}: {e}")
+            hint = (
+                " (Nephthys needs the ingest grant)" if e.error == "forbidden" else ""
+            )
+            logging.error(
+                f"Couldn't sync the FAQ canvas to the knowledge base{hint}: {e}"
+            )
         _kb_sync_failed = True
         return
     if _kb_sync_failed or not result["unchanged"]:

@@ -1,15 +1,13 @@
-"""`knowledge serve` runs the API; the other commands manage spaces, clients and
-grants, which deliberately aren't exposed over HTTP.
-
-    knowledge space create hack-club "Hack Club" --description "General answers"
-    knowledge space create summer-of-making "Summer of Making" --parent hack-club
-    knowledge client create nephthys-help          # prints the key once
-    knowledge grant nephthys-help summer-of-making read,ingest
-    knowledge client act-as nephthys-help slack     # may act for Slack users
-    knowledge person admin slack:U0123 --name "Ada" # first admin; then use the API
-    knowledge list
-"""
-
+# `knowledge serve` runs the API; the other commands manage spaces, clients and
+# grants, which deliberately aren't exposed over HTTP.
+#
+#     knowledge space create hack-club "Hack Club" --description "General answers"
+#     knowledge space create summer-of-making "Summer of Making" --parent hack-club
+#     knowledge client create nephthys-help          # prints the key once
+#     knowledge grant nephthys-help summer-of-making read,ingest
+#     knowledge client act-as nephthys-help slack     # may act for Slack users
+#     knowledge person admin slack:U0123 --name "Ada" # first admin; then use the API
+#     knowledge list
 import argparse
 import asyncio
 import sys
@@ -48,7 +46,11 @@ async def _admin(args: argparse.Namespace) -> None:
         if args.command == "space" and args.action == "create":
             parent_id = None
             if args.parent:
-                parent = await Space.select(Space.id).where(Space.slug == args.parent).first()
+                parent = (
+                    await Space.select(Space.id)
+                    .where(Space.slug == args.parent)
+                    .first()
+                )
                 if parent is None:
                     sys.exit(f"No space {args.parent!r}")
                 parent_id = parent["id"]
@@ -75,12 +77,21 @@ async def _admin(args: argparse.Namespace) -> None:
 
         elif args.command == "client" and args.action == "rotate":
             key = auth.new_key()
-            done = await Client.update(
-                {Client.key_hash: auth.hash_key(key), Client.key_hint: auth.key_hint(key)}
-            ).where(Client.name == args.name).returning(Client.id)
+            done = (
+                await Client.update(
+                    {
+                        Client.key_hash: auth.hash_key(key),
+                        Client.key_hint: auth.key_hint(key),
+                    }
+                )
+                .where(Client.name == args.name)
+                .returning(Client.id)
+            )
             if not done:
                 sys.exit(f"No client {args.name!r}")
-            print(f"New API key for {args.name} (the old one stops working now):\n{key}")
+            print(
+                f"New API key for {args.name} (the old one stops working now):\n{key}"
+            )
 
         elif args.command == "client" and args.action in ("disable", "enable"):
             await Client.update({Client.disabled: args.action == "disable"}).where(
@@ -93,7 +104,9 @@ async def _admin(args: argparse.Namespace) -> None:
             bad = [s for s in scopes if s not in SCOPES]
             if bad:
                 sys.exit(f"Unknown scope(s) {bad}; use {', '.join(SCOPES)}")
-            client = await Client.select(Client.id).where(Client.name == args.client).first()
+            client = (
+                await Client.select(Client.id).where(Client.name == args.client).first()
+            )
             space = await Space.select(Space.id).where(Space.slug == args.space).first()
             if client is None or space is None:
                 sys.exit("No such client or space")
@@ -113,13 +126,21 @@ async def _admin(args: argparse.Namespace) -> None:
             print(f"{args.client} on {args.space}: {', '.join(scopes) or 'no access'}")
 
         elif args.command == "client" and args.action == "act-as":
-            providers = sorted({p.strip() for p in args.providers.split(",") if p.strip()})
-            done = await Client.update({Client.act_as_providers: providers}).where(
-                Client.name == args.name
-            ).returning(Client.id)
+            providers = sorted(
+                {p.strip() for p in args.providers.split(",") if p.strip()}
+            )
+            done = (
+                await Client.update({Client.act_as_providers: providers})
+                .where(Client.name == args.name)
+                .returning(Client.id)
+            )
             if not done:
                 sys.exit(f"No client {args.name!r}")
-            await audit(SYSTEM, "client.act_as", detail={"client": args.name, "providers": providers})
+            await audit(
+                SYSTEM,
+                "client.act_as",
+                detail={"client": args.name, "providers": providers},
+            )
             print(f"{args.name} may act for: {', '.join(providers) or 'nobody'}")
 
         elif args.command == "person" and args.action == "admin":
@@ -127,9 +148,17 @@ async def _admin(args: argparse.Namespace) -> None:
             if not provider or not external_id:
                 sys.exit("Identities look like provider:id, e.g. slack:U0123")
             person_id = await ensure_person(provider, external_id, args.name)
-            await Person.update({Person.is_admin: not args.remove}).where(Person.id == person_id)
-            await audit(SYSTEM, "person.set", detail={"identity": args.identity, "is_admin": not args.remove})
-            print(f"{args.identity} is {'no longer ' if args.remove else ''}a knowledge base admin")
+            await Person.update({Person.is_admin: not args.remove}).where(
+                Person.id == person_id
+            )
+            await audit(
+                SYSTEM,
+                "person.set",
+                detail={"identity": args.identity, "is_admin": not args.remove},
+            )
+            print(
+                f"{args.identity} is {'no longer ' if args.remove else ''}a knowledge base admin"
+            )
 
         elif args.command == "list":
             spaces = await Space.raw(
@@ -151,8 +180,14 @@ async def _admin(args: argparse.Namespace) -> None:
             print("Clients:")
             for c in clients:
                 state = " [disabled]" if c["disabled"] else ""
-                acts = f", acts for {'+'.join(c['act_as_providers'])}" if c["act_as_providers"] else ""
-                print(f"  {c['name']}{state} {c['key_hint']}: {c['grants'] or 'no grants'}{acts}")
+                acts = (
+                    f", acts for {'+'.join(c['act_as_providers'])}"
+                    if c["act_as_providers"]
+                    else ""
+                )
+                print(
+                    f"  {c['name']}{state} {c['key_hint']}: {c['grants'] or 'no grants'}{acts}"
+                )
             admins = await Person.raw(
                 "SELECT p.name, (SELECT string_agg(i.provider || ':' || i.external_id, ' ') "
                 "FROM kb_identity i WHERE i.person_id = p.id) AS ids "

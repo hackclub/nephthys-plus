@@ -1,10 +1,9 @@
-"""Slack side of the knowledge base: review messages in the BTS channel, the
-buttons and modals behind them, and the "Add to knowledge base" shortcut.
-
-Every action calls the knowledge base acting as whoever clicked, so the
-knowledge base decides who may approve, propose or manage members; this file
-only turns its answers into Slack messages."""
-
+# Slack side of the knowledge base: review messages in the BTS channel, the
+# buttons and modals behind them, and the "Add to knowledge base" shortcut.
+#
+# Every action calls the knowledge base acting as whoever clicked, so the
+# knowledge base decides who may approve, propose or manage members; this file
+# only turns its answers into Slack messages.
 import json
 import logging
 from typing import Any
@@ -50,13 +49,18 @@ async def tell(body: dict[str, Any], client: AsyncWebClient, text: str) -> None:
     try:
         if channel:
             await client.chat_postEphemeral(channel=channel, user=user_id, text=text)
-        elif container.get("type") == "view" and body.get("view", {}).get("type") == "modal":
+        elif (
+            container.get("type") == "view"
+            and body.get("view", {}).get("type") == "modal"
+        ):
             await client.views_push(
-                trigger_id=body["trigger_id"], view=views.message_modal("Knowledge", text)
+                trigger_id=body["trigger_id"],
+                view=views.message_modal("Knowledge", text),
             )
         else:
             await client.views_open(
-                trigger_id=body["trigger_id"], view=views.message_modal("Knowledge", text)
+                trigger_id=body["trigger_id"],
+                view=views.message_modal("Knowledge", text),
             )
     except Exception:
         logging.exception("Couldn't show a knowledge base message")
@@ -117,7 +121,11 @@ async def tell_proposer(proposal: dict[str, Any]) -> None:
     reviewer = kb.slack_id_of(proposal.get("reviewed_by"))
     if not proposer or proposer == reviewer:
         return
-    outcome = "approved :white_check_mark:" if proposal["status"] == "approved" else "rejected"
+    outcome = (
+        "approved :white_check_mark:"
+        if proposal["status"] == "approved"
+        else "rejected"
+    )
     by = f" by <@{reviewer}>" if reviewer else ""
     text = f"Your knowledge base proposal was {outcome}{by}."
     blocks = [
@@ -191,7 +199,9 @@ async def edit_callback(ack: AsyncAck, body: dict[str, Any], client: AsyncWebCli
     )
 
 
-async def edit_approve_view(ack: AsyncAck, body: dict[str, Any], client: AsyncWebClient):
+async def edit_approve_view(
+    ack: AsyncAck, body: dict[str, Any], client: AsyncWebClient
+):
     user_id = body["user"]["id"]
     space, proposal_id = views.parse_value(body["view"]["private_metadata"])
     values = body["view"]["state"]["values"]
@@ -242,7 +252,9 @@ async def reject_view(ack: AsyncAck, body: dict[str, Any], client: AsyncWebClien
     await _after_review(client, user_id, proposal)
 
 
-async def withdraw_callback(ack: AsyncAck, body: dict[str, Any], client: AsyncWebClient):
+async def withdraw_callback(
+    ack: AsyncAck, body: dict[str, Any], client: AsyncWebClient
+):
     await ack()
     user_id = body["user"]["id"]
     space, proposal_id = views.parse_value(body["actions"][0]["value"])
@@ -281,12 +293,16 @@ async def _open_propose(
     )
 
 
-async def open_propose_callback(ack: AsyncAck, body: dict[str, Any], client: AsyncWebClient):
+async def open_propose_callback(
+    ack: AsyncAck, body: dict[str, Any], client: AsyncWebClient
+):
     await ack()
     await _open_propose(body, client)
 
 
-async def _ticket_question(channel: str, message: dict[str, Any], client: AsyncWebClient) -> str | None:
+async def _ticket_question(
+    channel: str, message: dict[str, Any], client: AsyncWebClient
+) -> str | None:
     """For a reply in a help thread: the ticket's title, or the question asked."""
     thread_ts = message.get("thread_ts")
     if not thread_ts or thread_ts == message.get("ts"):
@@ -295,7 +311,9 @@ async def _ticket_question(channel: str, message: dict[str, Any], client: AsyncW
     if ticket and (ticket.title or ticket.description):
         return ticket.title or ticket.description
     try:
-        replies = await client.conversations_replies(channel=channel, ts=thread_ts, limit=1)
+        replies = await client.conversations_replies(
+            channel=channel, ts=thread_ts, limit=1
+        )
         first = (replies.get("messages") or [{}])[0]
         return first.get("text")
     except Exception:
@@ -362,7 +380,9 @@ async def propose_view(ack: AsyncAck, body: dict[str, Any], client: AsyncWebClie
 # --- search -----------------------------------------------------------------
 
 
-async def open_search_callback(ack: AsyncAck, body: dict[str, Any], client: AsyncWebClient):
+async def open_search_callback(
+    ack: AsyncAck, body: dict[str, Any], client: AsyncWebClient
+):
     await ack()
     user_id = body["user"]["id"]
     try:
@@ -405,7 +425,9 @@ async def search_view(ack: AsyncAck, body: dict[str, Any], client: AsyncWebClien
 # --- members ----------------------------------------------------------------
 
 
-async def open_members_callback(ack: AsyncAck, body: dict[str, Any], client: AsyncWebClient):
+async def open_members_callback(
+    ack: AsyncAck, body: dict[str, Any], client: AsyncWebClient
+):
     await ack()
     user_id = body["user"]["id"]
     try:

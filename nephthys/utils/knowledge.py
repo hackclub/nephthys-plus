@@ -1,13 +1,12 @@
-"""Nephthys as a client of the knowledge base service (knowledge/).
-
-Everything a person does in Slack (the Knowledge tab, review buttons in the BTS
-channel, the message shortcut) is sent to the knowledge base acting as that
-person (`KB-Acting-As: slack:<id>`), so the knowledge base decides what they're
-allowed to do. Nephthys never checks roles itself.
-
-The knowledge base tells Nephthys about proposals through a webhook, which
-Nephthys registers for itself on startup (see ensure_webhook)."""
-
+# Nephthys as a client of the knowledge base service (knowledge/).
+#
+# Everything a person does in Slack (the Knowledge tab, review buttons in the BTS
+# channel, the message shortcut) is sent to the knowledge base acting as that
+# person (`KB-Acting-As: slack:<id>`), so the knowledge base decides what they're
+# allowed to do. Nephthys never checks roles itself.
+#
+# The knowledge base tells Nephthys about proposals through a webhook, which
+# Nephthys registers for itself on startup (see ensure_webhook).
 import logging
 from typing import Any
 
@@ -107,7 +106,9 @@ def default_space(choices: list[str]) -> str | None:
 # --- calls used by the Slack UI ---------------------------------------------
 
 
-async def search(slack_id: str | None, space: str, query: str, k: int = 8) -> list[dict]:
+async def search(
+    slack_id: str | None, space: str, query: str, k: int = 8
+) -> list[dict]:
     """Search as a person, or with slack_id None as Nephthys itself (public
     entries only, unless the client was given read_internal)."""
     data = await request(
@@ -195,9 +196,7 @@ async def set_member(
     if role is None:
         await request("DELETE", path, slack_id=slack_id)
     else:
-        await request(
-            "PUT", path, slack_id=slack_id, json={"role": role, "name": name}
-        )
+        await request("PUT", path, slack_id=slack_id, json={"role": role, "name": name})
 
 
 async def ingest_space() -> str | None:
@@ -217,9 +216,7 @@ async def sync_source(space: str, ref: str, body: dict[str, Any]) -> dict:
 
 
 async def webhook_secret() -> str | None:
-    row = (
-        await AppSetting.objects().where(AppSetting.key == WEBHOOK_SECRET_KEY).first()
-    )
+    row = await AppSetting.objects().where(AppSetting.key == WEBHOOK_SECRET_KEY).first()
     return row.value if row else None
 
 
@@ -244,7 +241,8 @@ async def ensure_webhook() -> None:
             logging.warning("Nephthys has no grants in the knowledge base yet")
             return
         hooks = [
-            h for h in (await request("GET", "/v1/webhooks"))["webhooks"]
+            h
+            for h in (await request("GET", "/v1/webhooks"))["webhooks"]
             if h["url"] == url
         ]
         secret = await webhook_secret()

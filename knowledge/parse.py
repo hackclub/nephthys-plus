@@ -1,14 +1,12 @@
-"""Turns a document into question/answer pairs.
-
-Two layouts are understood, and can be mixed in one document, matching how
-Nephthys reads FAQ canvases:
-
-- Bullets: a top-level bullet with bullets nested under it is a question, and
-  the nested bullets are its answer.
-- Sections: a heading is a question, and the text under it up to the next
-  heading is its answer. Only used for a section with no bullet questions.
-"""
-
+# Turns a document into question/answer pairs.
+#
+# Two layouts are understood, and can be mixed in one document, matching how
+# Nephthys reads FAQ canvases:
+#
+# - Bullets: a top-level bullet with bullets nested under it is a question, and
+#   the nested bullets are its answer.
+# - Sections: a heading is a question, and the text under it up to the next
+#   heading is its answer. Only used for a section with no bullet questions.
 import hashlib
 import json
 import re

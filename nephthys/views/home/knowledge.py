@@ -17,7 +17,10 @@ def _section(text: str) -> dict:
 
 
 def _heading(text: str) -> dict:
-    return {"type": "header", "text": {"type": "plain_text", "text": text, "emoji": True}}
+    return {
+        "type": "header",
+        "text": {"type": "plain_text", "text": text, "emoji": True},
+    }
 
 
 async def get_knowledge_view(slack_id: str, user: User | None) -> dict:
@@ -25,7 +28,10 @@ async def get_knowledge_view(slack_id: str, user: User | None) -> dict:
     if not kb.enabled():
         return {
             "type": "home",
-            "blocks": [*header, _section("The knowledge base isn't set up for this bot yet.")],
+            "blocks": [
+                *header,
+                _section("The knowledge base isn't set up for this bot yet."),
+            ],
         }
     try:
         me = await kb.me(slack_id)
@@ -33,7 +39,10 @@ async def get_knowledge_view(slack_id: str, user: User | None) -> dict:
         logging.error(f"Knowledge tab: {e}")
         return {
             "type": "home",
-            "blocks": [*header, _section(":rac_nooo: The knowledge base isn't responding right now.")],
+            "blocks": [
+                *header,
+                _section(":rac_nooo: The knowledge base isn't responding right now."),
+            ],
         }
     if not me or not me["spaces"]:
         return {
@@ -65,11 +74,21 @@ async def get_knowledge_view(slack_id: str, user: User | None) -> dict:
     ]
     buttons = []
     if readable:
-        buttons.append(views._button(":mag: Search", "kb-open-search", "search", "primary"))
+        buttons.append(
+            views._button(":mag: Search", "kb-open-search", "search", "primary")
+        )
     if proposable:
-        buttons.append(views._button(":heavy_plus_sign: Propose an entry", "kb-open-propose", "propose"))
+        buttons.append(
+            views._button(
+                ":heavy_plus_sign: Propose an entry", "kb-open-propose", "propose"
+            )
+        )
     if manageable:
-        buttons.append(views._button(":busts_in_silhouette: Manage access", "kb-open-members", "members"))
+        buttons.append(
+            views._button(
+                ":busts_in_silhouette: Manage access", "kb-open-members", "members"
+            )
+        )
     if buttons:
         blocks.append({"type": "actions", "elements": buttons})
     blocks.append(
@@ -85,23 +104,33 @@ async def get_knowledge_view(slack_id: str, user: User | None) -> dict:
         found = False
         for space in reviewable:
             try:
-                pending = await kb.list_proposals(slack_id, space, mine=False, limit=MAX_PER_SPACE + 1)
+                pending = await kb.list_proposals(
+                    slack_id, space, mine=False, limit=MAX_PER_SPACE + 1
+                )
             except KBError as e:
-                blocks.append(_section(f"`{space}`: couldn't load proposals ({e.error})"))
+                blocks.append(
+                    _section(f"`{space}`: couldn't load proposals ({e.error})")
+                )
                 continue
             for proposal in pending[:MAX_PER_SPACE]:
                 found = True
                 blocks += views.proposal_blocks(proposal, review_buttons=True)
                 blocks.append({"type": "divider"})
             if len(pending) > MAX_PER_SPACE:
-                blocks.append(_section(f"…and more in `{space}`. Handle these first, or see the BTS channel."))
+                blocks.append(
+                    _section(
+                        f"…and more in `{space}`. Handle these first, or see the BTS channel."
+                    )
+                )
         if not found:
             blocks.append(_section("Nothing to review. :sparkles:"))
 
     mine: list[dict] = []
     for space in proposable:
         try:
-            mine += await kb.list_proposals(slack_id, space, mine=True, limit=MAX_PER_SPACE)
+            mine += await kb.list_proposals(
+                slack_id, space, mine=True, limit=MAX_PER_SPACE
+            )
         except KBError:
             continue
     # Admins already see their own in the review list
@@ -110,7 +139,9 @@ async def get_knowledge_view(slack_id: str, user: User | None) -> dict:
         blocks.append({"type": "divider"})
         blocks.append(_heading(":hourglass_flowing_sand: Your proposals"))
         for proposal in mine:
-            blocks += views.proposal_blocks(proposal, review_buttons=False, withdraw_button=True)
+            blocks += views.proposal_blocks(
+                proposal, review_buttons=False, withdraw_button=True
+            )
             blocks.append({"type": "divider"})
 
     for space in manageable:

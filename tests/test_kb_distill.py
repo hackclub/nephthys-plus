@@ -53,7 +53,10 @@ def test_bot_proposal_names_the_bot_and_links_the_thread():
     blob = json.dumps(proposal_blocks(BOT_PROPOSAL, review_buttons=True))
     assert "*nephthys &lt;!channel&gt;*" in blob
     assert "from an answered question" in blob
-    assert "<https://hackclub.slack.com/archives/C1/p170000|the thread it came from>" in blob
+    assert (
+        "<https://hackclub.slack.com/archives/C1/p170000|the thread it came from>"
+        in blob
+    )
     assert "<!channel>" not in blob
 
 

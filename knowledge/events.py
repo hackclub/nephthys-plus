@@ -1,30 +1,28 @@
-"""Events and webhooks, so any bot or tool can react to changes (post a new
-proposal to a review channel, refresh a home page) without the knowledge base
-knowing anything about them.
-
-Events go into kb_event, and one kb_delivery row per matching webhook, in the
-same request that made the change. A background loop sends due deliveries,
-retrying with backoff; claiming rows with SKIP LOCKED keeps several replicas
-from sending the same one.
-
-Who receives what: a webhook only gets events for spaces its client holds a
-grant on. Events about internal entries and all proposal events also need the
-client to have read_internal there, or be allowed to act for people.
-
-Each request is signed: `KB-Signature: t=<unix time>,v1=<hex>` where v1 is
-HMAC-SHA256 of "<t>.<raw body>" with the webhook's secret.
-"""
-
+# Events and webhooks, so any bot or tool can react to changes (post a new
+# proposal to a review channel, refresh a home page) without the knowledge base
+# knowing anything about them.
+#
+# Events go into kb_event, and one kb_delivery row per matching webhook, in the
+# same request that made the change. A background loop sends due deliveries,
+# retrying with backoff; claiming rows with SKIP LOCKED keeps several replicas
+# from sending the same one.
+#
+# Who receives what: a webhook only gets events for spaces its client holds a
+# grant on. Events about internal entries and all proposal events also need the
+# client to have read_internal there, or be allowed to act for people.
+#
+# Each request is signed: `KB-Signature: t=<unix time>,v1=<hex>` where v1 is
+# HMAC-SHA256 of "<t>.<raw body>" with the webhook's secret.
 import asyncio
 import hashlib
 import hmac
 import json
 import logging
 import time
-from datetime import UTC
 from datetime import datetime
-from typing import TYPE_CHECKING
+from datetime import UTC
 from typing import Any
+from typing import TYPE_CHECKING
 
 import httpx
 

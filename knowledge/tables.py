@@ -1,7 +1,6 @@
-"""Tables for the knowledge base. The schema itself is created by the raw SQL
-migrations in knowledge/migrations; these classes only describe it for queries.
-Foreign keys are plain Integer columns here, the constraints live in SQL."""
-
+# Tables for the knowledge base. The schema itself is created by the raw SQL
+# migrations in knowledge/migrations; these classes only describe it for queries.
+# Foreign keys are plain Integer columns here, the constraints live in SQL.
 from piccolo.columns import Array
 from piccolo.columns import BigSerial
 from piccolo.columns import Boolean

@@ -1,11 +1,10 @@
-"""Hybrid search: semantic similarity (bge embeddings, cosine) and Postgres
-full-text search, merged with reciprocal rank fusion. Either half works alone,
-so search still answers when embeddings are off.
-
-Embeddings are kept in memory per space and reloaded when that space's entries
-change (checked with one cheap query per search), so several replicas stay in
-step without any pub/sub."""
-
+# Hybrid search: semantic similarity (bge embeddings, cosine) and Postgres
+# full-text search, merged with reciprocal rank fusion. Either half works alone,
+# so search still answers when embeddings are off.
+#
+# Embeddings are kept in memory per space and reloaded when that space's entries
+# change (checked with one cheap query per search), so several replicas stay in
+# step without any pub/sub.
 import asyncio
 from dataclasses import dataclass
 from dataclasses import field
@@ -209,7 +208,9 @@ async def nearest(
     sims = space.matrix @ np.asarray(vectors[0], dtype=np.float32)
     if not include_internal:
         sims = np.where(space.internal, -np.inf, sims)
-    order = [i for i in np.argsort(-sims)[:DUPLICATE_CANDIDATES] if np.isfinite(sims[i])]
+    order = [
+        i for i in np.argsort(-sims)[:DUPLICATE_CANDIDATES] if np.isfinite(sims[i])
+    ]
     top = [int(space.ids[i]) for i in order]
     if not top:
         return None
@@ -224,7 +225,9 @@ async def nearest(
     return int(rows[best]["id"]), float(q_sims[best])
 
 
-async def nearest_question(question: str, others: list[tuple[int, str]]) -> tuple[int, float] | None:
+async def nearest_question(
+    question: str, others: list[tuple[int, str]]
+) -> tuple[int, float] | None:
     """The most similar of some other questions (id, text), by question alone."""
     if not others or not embed.model_name():
         return None
