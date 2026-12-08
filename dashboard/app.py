@@ -12,6 +12,7 @@ from starlette.exceptions import HTTPException
 from starlette.middleware import Middleware
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.requests import Request
+from starlette.responses import JSONResponse
 from starlette.responses import RedirectResponse
 from starlette.responses import Response
 from starlette.routing import Mount
@@ -588,7 +589,8 @@ async def save_source(req: Request, ref: str | None) -> Response:
 
 
 async def health(req: Request) -> Response:
-    return Response("ok")
+    # The shape the image's HEALTHCHECK looks for
+    return JSONResponse({"healthy": True})
 
 
 # --- errors -------------------------------------------------------------------

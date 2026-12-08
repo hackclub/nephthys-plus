@@ -46,7 +46,8 @@ async def delete_message(
             return True
 
     if not await env.workspace_admin_available():
-        logging.error(
+        # A setup choice rather than a fault, so don't ping the maintainer
+        logging.warning(
             f"Cannot delete message ts={ts}: no PROMETHEUS_API_KEY and "
             "SLACK_USER_TOKEN lacks workspace admin"
         )
