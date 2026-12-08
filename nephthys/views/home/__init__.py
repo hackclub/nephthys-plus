@@ -11,6 +11,7 @@ class AppHomeView(Enum):
     MY_STATS = "my-stats", "My Stats"
     MACROS = "macros", "Macros"
     DECISIONS = "decisions", "Decisions"
+    PREFERENCES = "preferences", "Preferences"
 
     def __new__(cls, id: str, label: str):
         member = object.__new__(cls)

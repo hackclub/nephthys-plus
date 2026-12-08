@@ -342,7 +342,7 @@ async def resolve(
             text=text,
             blocks=[Section(text), actions],
         )
-    if jev_decided and resolving_user.helper:
+    if jev_decided and resolving_user.helper and not resolving_user.hide_jev_notes:
         if credit_user is None:
             note = "Jev :tm: decided that no one gets credit for this one."
         elif credit_user.slack_id != resolving_user.slack_id:
