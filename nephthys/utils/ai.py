@@ -169,7 +169,12 @@ async def _text_decisions(
     usage = response.usage
     return {
         "model": FALLBACK_MODEL,
-        "answers": {k: {"type": "choice", **v} for k, v in answers.items()},
+        "answers": {
+            k: ChoiceAnswer(
+                type="choice", choice=v["choice"], confidence=v["confidence"]
+            )
+            for k, v in answers.items()
+        },
         "usage": {
             "input_tokens": usage.prompt_tokens if usage else 0,
             "output_tokens": usage.completion_tokens if usage else 0,
