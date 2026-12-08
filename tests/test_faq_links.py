@@ -7,5 +7,5 @@ def test_mentions_are_defused():
 
 
 def test_emails_urls_and_channels_are_left_alone():
-    for text in ("mail a.b@example.com", "https://x.test/@someone", "#nephthys-sharp"):
+    for text in ("mail a.b@example.com", "https://x.test/@someone", "#nephthys-plus"):
         assert defuse_mentions(text) == text

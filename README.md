@@ -1,6 +1,10 @@
-# Nephthys Sharp
+# Nephthys Plus
 
-Nephthys Sharp (Nephthys #) is the bot powering many support channels in the Hack Club Slack such as #help and #hackclub-ai-help, plus a knowledge base of questions and answers that any bot can use. Below is a guide to set her up for developing and here's a list of some of her features :)
+Nephthys Plus is the bot powering many support channels in the Hack Club Slack such as #help and #hackclub-ai-help! Below is a guide to set her up for developing and here's a list of some of her features :)
+
+## Nephthys Sharp (optional upgrade)
+
+Nephthys Sharp (Nephthys #) adds a [knowledge base](#knowledge-base) of questions and answers that any bot can use, with review in Slack and a web dashboard. It is off by default. Turn it on with `SHARP=true` and the knowledge base settings; see [docs/deployment.md](docs/deployment.md#optional-upgrade-nephthys-sharp).
 
 ## Features
 
@@ -43,7 +47,7 @@ Sometimes it’s nice to be able to do things quickly... Here’s where macros c
 - `?thread` - remove the reaction and all Nephthys replies to unclutter duplicates
 - `?shipwrights` - redirect to #ask-the-shipwrights
 - `?hackatime` - redirect to #hackatime-help
-- more to come?? feel free to PR your own into evanxdsouza/nephthys-sharp or tell me what you want
+- more to come?? feel free to PR your own into hackclub/nephthys-plus or tell me what you want
 
 Program-specific macros can be added from the App Home (see below) without touching code.
 
@@ -58,6 +62,8 @@ The anchor is a message Nephthys keeps pinned at the bottom of the help channel 
 Because the anchor is so visible, changing it goes through a helper approval gate rather than letting any one helper edit it directly. From the **Anchor** tab on the bot's App Home, a helper proposes new anchor text (or proposes turning the anchor on/off); the change only goes live once `ANCHOR_APPROVALS_REQUIRED` distinct helpers (default 3, the proposer counts as one) have approved it, and each proposal and approval is announced in the team channel. Any helper can reject a pending proposal, a new proposal replaces the old one, and a proposal left unapproved for `ANCHOR_PROPOSAL_EXPIRY_DAYS` (default 21) is discarded. Turning the anchor off also removes the pinned message.
 
 ### Knowledge base
+
+Part of the optional Nephthys Sharp upgrade.
 
 `knowledge/` is a separate service in this repo: a knowledge base of questions and answers, built from FAQ documents and entries organisers write, that any bot can search and update over an HTTP API with its own scoped API keys. See [docs/knowledge.md](docs/knowledge.md).
 
@@ -114,8 +120,8 @@ For production, see [docs/deployment.md](docs/deployment.md) (Orchard).
 1. Clone the repository:
 
    ```sh
-   git clone https://github.com/evanxdsouza/nephthys-sharp
-   cd nephthys-sharp
+   git clone https://github.com/hackclub/nephthys-plus
+   cd nephthys-plus
    ```
 
 2. Install dependencies:
@@ -165,7 +171,7 @@ Your Slack app should now be running and connected to your Slack workspace!
 
 ### Running the knowledge base and dashboard
 
-The knowledge base is optional. To run it next to the bot:
+The knowledge base is part of the optional Nephthys Sharp upgrade. To run it next to the bot:
 
 1. Create its schema. It uses `KB_DATABASE_URL`, or `DATABASE_URL` if that's unset:
 

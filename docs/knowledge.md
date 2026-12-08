@@ -1,5 +1,7 @@
 # Knowledge base
 
+Part of Nephthys Sharp, the optional upgrade to Nephthys Plus (`SHARP=true`).
+
 A support knowledge base that any bot can read from and write to over HTTP. It
 lives in this repo (`knowledge/`) but runs as its own service with its own
 tables, and knows nothing about Slack or Nephthys: Nephthys is just one client.

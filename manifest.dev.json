@@ -1,6 +1,6 @@
 {
     "display_information": {
-        "name": "nephthys sharp dev",
+        "name": "nephthys plus dev",
         "description": "Local development copy of Nephthys (socket mode)",
         "background_color": "#c47600"
     },
@@ -11,7 +11,7 @@
             "messages_tab_read_only_enabled": true
         },
         "bot_user": {
-            "display_name": "nephthys sharp dev",
+            "display_name": "nephthys plus dev",
             "always_online": false
         },
         "shortcuts": [

@@ -122,8 +122,8 @@ class Environment:
         self.ai_help_model = os.environ.get(
             "AI_HELP_MODEL", "anthropic/claude-haiku-5.5"
         )
-        # Nephthys Sharp adds the knowledge base on top of Nephthys Plus. Off
-        # by default, so a deployment behaves like Plus until it opts in
+        # Nephthys Sharp, the optional upgrade, adds the knowledge base. Off by
+        # default, so a deployment is plain Nephthys Plus until it opts in
         self.sharp = get_environ_bool("SHARP", default=False)
         # In Sharp the "ask ai" button is off unless set: the knowledge base
         # replaces it

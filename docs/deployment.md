@@ -67,9 +67,9 @@ All of these are template parameters, and map to the environment variables in [c
 - **Prometheus API key**: audited deletion for `?threadrip` and `?deleteop`
 - **Ticket feedback, daily summary, credit non-helpers, stale ticket days, log level**: feature switches, see [configuration.md](configuration.md)
 
-## Nephthys Sharp
+## Optional upgrade: Nephthys Sharp
 
-To turn on the [knowledge base](knowledge.md), add `SHARP=true`, `KB_URL`, `KB_API_KEY` and `KB_SPACE` as environment variables on the deployed app and redeploy. The Orchard template doesn't need changing.
+Nephthys Sharp adds the [knowledge base](knowledge.md) to Nephthys Plus. Run the knowledge base service first (see its docs), then add `SHARP=true`, `KB_URL`, `KB_API_KEY` and `KB_SPACE` as environment variables on the deployed app and redeploy. The Orchard template doesn't need changing.
 
 ## Updating
 

@@ -15,9 +15,9 @@ workspace you own, using socket mode, so nothing needs a public URL.
    (`xoxb-…`) and the user token (`xoxp-…`). The signing secret is under
    **Basic Information**.
 5. Make two channels, say `#help` and `#bts`, and invite the app to both
-   (`/invite @nephthys sharp dev`). Join `#bts` yourself: being in it is what
+   (`/invite @nephthys plus dev`). Join `#bts` yourself: being in it is what
    makes you a helper.
-6. Fill in the empty values at the top of `.env` (channel IDs are under the
+6. Set `SHARP=true` in `.env`, and fill in the empty values at the top of it (channel IDs are under the
    channel name → About; your user ID is in your profile → ⋯ → Copy member
    ID).
 
