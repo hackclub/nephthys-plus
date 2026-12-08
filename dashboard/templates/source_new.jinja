@@ -1,7 +1,0 @@
-{% extends "base.jinja" %}
-{% block title %}Add a document · Knowledge base{% endblock %}
-{% block content %}
-<h1>Add a document</h1>
-<p class="muted">Its questions go live in <code>{{ space.slug }}</code> as soon as you save, and anyone can see them, bots included.</p>
-{% with cancel = "/s/" ~ space.slug ~ "/sources" %}{% include "_source_form.jinja" %}{% endwith %}
-{% endblock %}

@@ -1,0 +1,5 @@
+[submodule "dashboard"]
+	path = dashboard
+	url = https://github.com/evanxdsouza/nephthys-dashboard.git
+	# Private: clones and builds skip it unless asked for with --checkout
+	update = none

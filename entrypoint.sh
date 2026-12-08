@@ -15,11 +15,11 @@ if [ "${SERVICE:-nephthys}" = "knowledge" ]; then
   exec knowledge serve
 fi
 
-# ...and the knowledge base's web dashboard when SERVICE=dashboard
+# The web dashboard is built from its own repository. Stop here, rather than
+# starting a second copy of the bot
 if [ "${SERVICE:-nephthys}" = "dashboard" ]; then
-  echo "[entrypoint/INFO] Starting the knowledge base dashboard"
-  export DASHBOARD_PORT="${DASHBOARD_PORT:-3000}"
-  exec kb-dashboard
+  echo "[entrypoint/ERROR] This image has no dashboard. Deploy it from the nephthys-dashboard repository"
+  exit 1
 fi
 
 # The trained classifiers are not in the repo. Fetch them from a private place

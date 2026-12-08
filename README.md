@@ -68,7 +68,7 @@ Nephthys is one of its clients. It is off unless `SHARP=true`; without that the 
 - **Add to knowledge base**: a message shortcut. On a helper's reply in a help thread it proposes the ticket's question with that reply as the answer.
 - **Learning from resolved tickets**: when a ticket is resolved, the AI (`AI_DISTILL_MODEL`) reads the thread and, if helpers gave an answer other people could use, writes it up as a general question and answer. Nephthys proposes it for review in the BTS channel, with a link to the thread. Messages containing `##` are never shown to the AI for this, and a question containing it keeps its whole ticket out. Answers that only applied to that person, threads nobody answered, and questions the knowledge base already has (or has pending) are skipped. Needs the `ingest` grant: `knowledge grant <client> <space> read,ingest`. Turn it off with `KB_DISTILL=false`.
 
-There's also a web dashboard (`dashboard/`, run the image with `SERVICE=dashboard`) where helpers and admins sign in with Hack Club Auth to search, propose, review proposals, manage members and add FAQ documents (pasted or uploaded Markdown), which are split into entries. See [docs/knowledge.md](docs/knowledge.md#the-web-dashboard).
+There's also a web dashboard (`dashboard/`, a [private submodule](docs/knowledge.md#getting-the-dashboard)) where helpers and admins sign in with Hack Club Auth to search, propose, review proposals, manage members and add FAQ documents (pasted or uploaded Markdown), which are split into entries. See [docs/knowledge.md](docs/knowledge.md#the-web-dashboard).
 
 Nephthys registers its own webhook with the knowledge base on startup (and checks every 30 minutes), so it hears about new proposals in every space it has access to. It needs `read` on those spaces and permission to act for Slack users: `knowledge grant <client> <space> read` and `knowledge client act-as <client> slack`.
 
@@ -191,7 +191,7 @@ The knowledge base is optional. To run it next to the bot:
 
 4. Set `SHARP=true`, `KB_URL=http://localhost:3100`, `KB_API_KEY` (the key from step 2) and `KB_SPACE=dev` in `.env` and restart Nephthys.
 
-The web dashboard needs its own client (`knowledge client create dashboard` and `knowledge client act-as dashboard slack`) and a Hack Club Auth app. Start it with `uv run kb-dashboard` (port 3200); `DASHBOARD_DEV_LOGIN=true` lets you sign in as any Slack ID locally. All its settings are in [docs/knowledge.md](docs/knowledge.md#the-web-dashboard).
+The web dashboard needs its own client (`knowledge client create dashboard` and `knowledge client act-as dashboard slack`) and a Hack Club Auth app. [Fetch the private submodule](docs/knowledge.md#getting-the-dashboard), then start it with `uv run python -m dashboard` (port 3200); `DASHBOARD_DEV_LOGIN=true` lets you sign in as any Slack ID locally. All its settings are in [docs/knowledge.md](docs/knowledge.md#the-web-dashboard).
 
 ## Contributing
 

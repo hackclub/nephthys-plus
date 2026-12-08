@@ -103,7 +103,7 @@ knowledge base migrations and starts it on port 3000.
 
 ### The web dashboard
 
-`dashboard/` is a small web app for helpers and admins, and another client of
+`dashboard/` is a private submodule ([how to fetch and deploy it](#getting-the-dashboard)), a small web app for helpers and admins, and another client of
 the API like Nephthys. People sign in with Hack Club Auth (they need a Hack
 Club Slack account) and then:
 
@@ -141,8 +141,20 @@ knowledge client act-as dashboard slack
 | `HCA_BASE_URL` | `https://auth.hackclub.com` | |
 | `DASHBOARD_DEV_LOGIN` | off | `true` adds `/dev-login`, which signs in as any Slack ID. Ignored in production |
 
-Locally: `uv run kb-dashboard`. In Docker, run the image with
-`SERVICE=dashboard`.
+#### Getting the dashboard
+
+The code is in the private `nephthys-dashboard` repository. Clones and builds
+skip it. With access to that repository, fetch it and run it with:
+
+```bash
+git submodule update --init --checkout dashboard
+```
+
+```bash
+uv run python -m dashboard
+```
+
+To deploy it, build the `Dockerfile` in that repository.
 
 ### Spaces, clients and grants
 
