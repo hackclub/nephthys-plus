@@ -30,6 +30,9 @@ MAX_ANSWER_CHARS = 3000
 # A burst of closes (the stale-ticket sweep) shouldn't fire dozens of AI calls at once
 _limit = asyncio.Semaphore(2)
 _tasks: set[asyncio.Task] = set()
+# A message containing this is left out of what the AI reads. In the question
+# itself, it keeps the whole ticket out of the knowledge base
+SKIP_MARKER = "##"
 
 # Replies that only manage the thread say nothing about the answer
 HOUSEKEEPING = re.compile(
@@ -104,6 +107,8 @@ async def distill(ticket_id: int) -> str:
         return "not closed"
     if is_junk_post(ticket.description):
         return "junk"
+    if SKIP_MARKER in (ticket.description or ""):
+        return "skipped"
     thread = await read_thread(ticket)
     if thread is None:
         return "no answer"
@@ -149,6 +154,8 @@ async def read_thread(ticket: Ticket) -> str | None:
             author = msg.get("user")
         text = (msg.get("text") or "").strip()
         if not author or not text or HOUSEKEEPING.search(text):
+            continue
+        if SKIP_MARKER in text:
             continue
         lines.append((author, text))
     others = {a for a, _ in lines} - {poster}

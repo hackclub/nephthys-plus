@@ -1,5 +1,8 @@
+import asyncio
 import json
+from types import SimpleNamespace
 
+from nephthys.utils import kb_distill
 from nephthys.utils.kb_distill import _mentions
 from nephthys.utils.kb_distill import parse_json
 from nephthys.views.knowledge import proposal_blocks
@@ -26,6 +29,46 @@ def test_mentions_become_roles():
     names = {"U1": "helper 1", "U2": "poster"}
     text = "ask <@U1> or <@U2|bob>, not <@U9>"
     assert _mentions(text, names) == "ask (helper 1) or (poster), not (someone)"
+
+
+def test_marked_messages_never_reach_the_ai(monkeypatch):
+    messages = [
+        {"user": "U1", "text": "How do I ship?"},
+        {"user": "U2", "text": "## internal: check their account first"},
+        {"user": "U3", "text": "Press Ship."},
+        {"user": "U2", "text": "also ## not for the docs"},
+    ]
+
+    async def conversations_replies(**_):
+        return {"messages": messages}
+
+    async def no_helpers():
+        return []
+
+    monkeypatch.setattr(
+        kb_distill.env,
+        "slack_client",
+        SimpleNamespace(conversations_replies=conversations_replies),
+    )
+    monkeypatch.setattr(
+        kb_distill.User,
+        "objects",
+        lambda: SimpleNamespace(where=lambda *_: no_helpers()),
+    )
+    ticket = SimpleNamespace(
+        msg_ts="1.0",
+        title="Shipping",
+        description="How do I ship?",
+        opened_by=SimpleNamespace(slack_id="U1"),
+    )
+    thread = asyncio.run(kb_distill.read_thread(ticket))
+    assert "Press Ship." in thread
+    assert "internal" not in thread
+    assert "not for the docs" not in thread
+
+    # With only marked replies left, there is no answer to learn from
+    del messages[2]
+    assert asyncio.run(kb_distill.read_thread(ticket)) is None
 
 
 BOT_PROPOSAL = {
