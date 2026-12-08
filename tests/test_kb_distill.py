@@ -1,6 +1,7 @@
 import asyncio
 import json
 from types import SimpleNamespace
+from typing import Any
 
 from nephthys.utils import kb_distill
 from nephthys.utils.kb_distill import _mentions
@@ -55,13 +56,15 @@ def test_marked_messages_never_reach_the_ai(monkeypatch):
         "objects",
         lambda: SimpleNamespace(where=lambda *_: no_helpers()),
     )
-    ticket = SimpleNamespace(
+    # Any: a stand-in with only the fields read_thread uses
+    ticket: Any = SimpleNamespace(
         msg_ts="1.0",
         title="Shipping",
         description="How do I ship?",
         opened_by=SimpleNamespace(slack_id="U1"),
     )
     thread = asyncio.run(kb_distill.read_thread(ticket))
+    assert thread is not None
     assert "Press Ship." in thread
     assert "internal" not in thread
     assert "not for the docs" not in thread

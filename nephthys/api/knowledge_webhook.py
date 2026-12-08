@@ -12,6 +12,9 @@ from nephthys.utils.kb_signature import verify_signature
 async def kb_webhook(req: Request):
     """Deliveries from the knowledge base. Anything but a 2xx makes it retry,
     so a Slack hiccup here isn't lost."""
+    # A webhook registered while the knowledge base was on may still deliver
+    if not kb.enabled():
+        return JSONResponse({"error": "not_found"}, status_code=404)
     body = await req.body()
     secret = await kb.webhook_secret()
     if not secret or not verify_signature(

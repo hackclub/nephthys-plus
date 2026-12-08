@@ -37,7 +37,7 @@ class KBError(Exception):
 
 
 def enabled() -> bool:
-    return bool(env.kb_url and env.kb_api_key)
+    return bool(env.sharp and env.kb_url and env.kb_api_key)
 
 
 def _client() -> httpx.AsyncClient:
@@ -58,7 +58,9 @@ async def request(
     """Calls the knowledge base, acting for slack_id if given. Raises KBError
     with the API's error code on anything but success."""
     if not enabled():
-        raise KBError(503, "not_configured", "KB_URL and KB_API_KEY aren't set")
+        raise KBError(
+            503, "not_configured", "SHARP, KB_URL and KB_API_KEY aren't all set"
+        )
     headers = {"Authorization": f"Bearer {env.kb_api_key}"}
     if slack_id:
         headers["KB-Acting-As"] = f"slack:{slack_id}"

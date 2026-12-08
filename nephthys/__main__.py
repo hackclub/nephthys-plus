@@ -87,6 +87,10 @@ async def main(_app: Starlette):
                 minutes=15,
                 max_instances=1,
             )
+        if env.sharp and not kb_enabled():
+            logging.warning("SHARP is on, but KB_URL and KB_API_KEY aren't both set")
+        elif not env.sharp and env.kb_url:
+            logging.warning("KB_URL is set but ignored, because SHARP is off")
         if kb_enabled():
             # Picks up spaces Nephthys was given access to since it started
             scheduler.add_job(

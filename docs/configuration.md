@@ -31,7 +31,8 @@ These should always be configured.
 | `HELPER_OAUTH_CLIENT_ID` | Optional | Slack app client ID. With `HELPER_OAUTH_CLIENT_SECRET` and `TOKEN_ENCRYPTION_KEY`, enables helper OAuth: helpers connect from the App Home dashboard or on joining the bts channel so macros can delete their own trigger messages. Add `BASE_URL/slack/oauth/callback` as a redirect URL in the Slack app | _N/A_ |
 | `HELPER_OAUTH_CLIENT_SECRET` | Optional | Slack app client secret | _N/A_ |
 | `TOKEN_ENCRYPTION_KEY` | Optional | Fernet key used to encrypt stored helper tokens | _N/A_ |
-| `KB_URL` | Optional | URL of the [knowledge base](knowledge.md) service. With `KB_API_KEY`, turns on the Knowledge tab, BTS review messages and the "Add to knowledge base" shortcut | _Unset_ (off) |
+| `SHARP` | Optional | `true` runs Nephthys Sharp, which adds the [knowledge base](knowledge.md). `false` behaves like Nephthys Plus and ignores the `KB_*` settings | `false` |
+| `KB_URL` | Optional | URL of the [knowledge base](knowledge.md) service. With `SHARP=true` and `KB_API_KEY`, turns on the Knowledge tab, BTS review messages and the "Add to knowledge base" shortcut | _Unset_ (off) |
 | `KB_API_KEY` | Optional | This bot's knowledge base API key (`knowledge client create <name>`) | _Unset_ |
 | `KB_SPACE` | Optional | The knowledge base space proposals go to by default, e.g. `summer-of-making` | _Unset_ (the first space you can use) |
 | `KB_DISTILL` | Optional | Propose what resolved tickets taught to the knowledge base, for admins to review. Needs the `ingest` grant and an AI key | `true` |
@@ -107,11 +108,11 @@ The welcome message in a new question's thread ends with a line like "typical wa
 
 ### "BETA ask ai" button
 
-This button is off by default, since FAQ suggestions from the [knowledge base](knowledge.md) replace it. Set `AI_HELP_MIN_TICKETS` to `0` or more to turn it on: new tickets from users with at least that many past tickets then get a **BETA ask ai** button. Clicking it makes the bot search public Slack messages, channel bookmarks, canvases and web pages, then reply in the thread with a cited answer (searching and reading bookmarks, canvases and files uses `SLACK_USER_TOKEN`, which needs the `search:read`, `bookmarks:read`, `files:read`, `channels:read` and `users:read` user scopes) and a "may be inaccurate" disclaimer. Helpers still follow up as normal.
+By default new tickets from users with at least 4 past tickets get this button. With `SHARP=true` it is off by default, since FAQ suggestions from the [knowledge base](knowledge.md) replace it. When it is on, new tickets from users with at least that many past tickets then get a **BETA ask ai** button. Clicking it makes the bot search public Slack messages, channel bookmarks, canvases and web pages, then reply in the thread with a cited answer (searching and reading bookmarks, canvases and files uses `SLACK_USER_TOKEN`, which needs the `search:read`, `bookmarks:read`, `files:read`, `channels:read` and `users:read` user scopes) and a "may be inaccurate" disclaimer. Helpers still follow up as normal.
 
 | Variable | Required? | Description | Default |
 | -------- | --------- | ----------- | ------- |
-| `AI_HELP_MIN_TICKETS` | Optional | Show the button to users with _at least_ this many past tickets. `-1` disables it | `-1` |
+| `AI_HELP_MIN_TICKETS` | Optional | Show the button to users with _at least_ this many past tickets. `-1` disables it | `4`, or `-1` with `SHARP=true` |
 
 ## Logging
 

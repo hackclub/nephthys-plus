@@ -61,7 +61,7 @@ Because the anchor is so visible, changing it goes through a helper approval gat
 
 `knowledge/` is a separate service in this repo: a knowledge base of questions and answers, built from FAQ documents and entries organisers write, that any bot can search and update over an HTTP API with its own scoped API keys. See [docs/knowledge.md](docs/knowledge.md).
 
-Nephthys is one of its clients. With `KB_URL`, `KB_API_KEY` and `KB_SPACE` set:
+Nephthys is one of its clients. It is off unless `SHARP=true`; without that the bot behaves like Nephthys Plus. With `SHARP=true`, `KB_URL`, `KB_API_KEY` and `KB_SPACE` set:
 
 - **BTS channel**: every proposal is posted with Approve, Edit and approve, and Reject buttons. Only admins of that space can use them; the message updates with the outcome, and the proposer gets a DM.
 - **App Home → Knowledge**: search, propose an entry, your pending proposals (with Withdraw), the review queue for admins, and Manage access for admins to make people helpers or admins.
@@ -189,7 +189,7 @@ The knowledge base is optional. To run it next to the bot:
    uv run --extra local-classifier knowledge serve
    ```
 
-4. Set `KB_URL=http://localhost:3100`, `KB_API_KEY` (the key from step 2) and `KB_SPACE=dev` in `.env` and restart Nephthys.
+4. Set `SHARP=true`, `KB_URL=http://localhost:3100`, `KB_API_KEY` (the key from step 2) and `KB_SPACE=dev` in `.env` and restart Nephthys.
 
 The web dashboard needs its own client (`knowledge client create dashboard` and `knowledge client act-as dashboard slack`) and a Hack Club Auth app. Start it with `uv run kb-dashboard` (port 3200); `DASHBOARD_DEV_LOGIN=true` lets you sign in as any Slack ID locally. All its settings are in [docs/knowledge.md](docs/knowledge.md#the-web-dashboard).
 

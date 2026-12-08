@@ -13,6 +13,8 @@ def header_buttons(current_view: AppHomeView):
     buttons = Actions()
 
     for view in AppHomeView:
+        if view is AppHomeView.KNOWLEDGE and not env.sharp:
+            continue
         style = Button.PRIMARY if view is current_view else None
         buttons.add_element(
             Button(

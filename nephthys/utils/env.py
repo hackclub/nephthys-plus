@@ -122,8 +122,14 @@ class Environment:
         self.ai_help_model = os.environ.get(
             "AI_HELP_MODEL", "anthropic/claude-haiku-5.5"
         )
-        # The "ask ai" button is off unless set: the knowledge base replaces it
-        self.ai_help_min_tickets = int(os.environ.get("AI_HELP_MIN_TICKETS", "-1"))
+        # Nephthys Sharp adds the knowledge base on top of Nephthys Plus. Off
+        # by default, so a deployment behaves like Plus until it opts in
+        self.sharp = get_environ_bool("SHARP", default=False)
+        # In Sharp the "ask ai" button is off unless set: the knowledge base
+        # replaces it
+        self.ai_help_min_tickets = int(
+            os.environ.get("AI_HELP_MIN_TICKETS", "-1" if self.sharp else "4")
+        )
         # Set to false to stop AI from picking category tags for new tickets
         self.ai_category_tagging = get_environ_bool("AI_CATEGORY_TAGGING", default=True)
         self.ai_faq_model = os.environ.get("AI_FAQ_MODEL", self.ai_category_model)
@@ -187,8 +193,8 @@ class Environment:
 
         self.port = int(os.environ.get("PORT", 3000))
 
-        # The knowledge base service (knowledge/). Both must be set to turn on
-        # the Knowledge tab, the BTS review messages and the message shortcut.
+        # The knowledge base service (knowledge/). With SHARP on, both must be set
+        # for the Knowledge tab, the BTS review messages and the message shortcut.
         self.kb_url = (os.environ.get("KB_URL") or "").rstrip("/") or None
         self.kb_api_key = os.environ.get("KB_API_KEY") or None
         # The space new proposals go to by default, e.g. summer-of-making

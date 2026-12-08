@@ -74,6 +74,7 @@ def test_kb_candidates_keeps_public_unique_questions(monkeypatch):
             },
         ]
 
+    monkeypatch.setattr(env, "sharp", True)
     monkeypatch.setattr(env, "kb_url", "http://kb.test")
     monkeypatch.setattr(env, "kb_api_key", "kb_x")
     monkeypatch.setattr(env, "kb_space", "flavortown")
@@ -91,6 +92,7 @@ def test_kb_candidates_none_when_kb_fails(monkeypatch):
     async def failing(*a, **k):
         raise faq.kb.KBError(503, "unreachable")
 
+    monkeypatch.setattr(env, "sharp", True)
     monkeypatch.setattr(env, "kb_url", "http://kb.test")
     monkeypatch.setattr(env, "kb_api_key", "kb_x")
     monkeypatch.setattr(env, "kb_space", "flavortown")
