@@ -122,7 +122,8 @@ class Environment:
         self.ai_help_model = os.environ.get(
             "AI_HELP_MODEL", "anthropic/claude-haiku-5.5"
         )
-        self.ai_help_min_tickets = int(os.environ.get("AI_HELP_MIN_TICKETS", "4"))
+        # The "ask ai" button is off unless set: the knowledge base replaces it
+        self.ai_help_min_tickets = int(os.environ.get("AI_HELP_MIN_TICKETS", "-1"))
         # Set to false to stop AI from picking category tags for new tickets
         self.ai_category_tagging = get_environ_bool("AI_CATEGORY_TAGGING", default=True)
         self.ai_faq_model = os.environ.get("AI_FAQ_MODEL", self.ai_category_model)
