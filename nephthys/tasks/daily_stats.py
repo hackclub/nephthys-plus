@@ -128,10 +128,7 @@ async def send_daily_stats():
             await Ticket.objects()
             .where(
                 (Ticket.status != TicketStatus.CLOSED)
-                & (
-                    (Ticket.created_at < today_midnight_london - timedelta(days=10))
-                    | (Ticket.last_msg_at < today_midnight_london - timedelta(days=3))
-                )
+                & (Ticket.last_msg_at < today_midnight_london - timedelta(days=3))
             )
             .order_by(Ticket.created_at)
         )

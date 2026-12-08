@@ -287,13 +287,25 @@ async def resolve(
     if not candidate and is_junk_post(ticket.description):
         credit_user = None
         fallback_id = None
-    await Ticket.update(
-        {
-            Ticket.status: TicketStatus.CLOSED,
-            Ticket.closed_by: credit_user.id if credit_user else fallback_id,
-            Ticket.closed_at: now,
-        }
-    ).where(Ticket.msg_ts == ts)
+    claimed = (
+        await Ticket.update(
+            {
+                Ticket.status: TicketStatus.CLOSED,
+                Ticket.closed_by: credit_user.id if credit_user else fallback_id,
+                Ticket.closed_at: now,
+            }
+        )
+        .where((Ticket.msg_ts == ts) & (Ticket.status != TicketStatus.CLOSED))
+        .returning(Ticket.id)
+    )
+    if not claimed:
+        await client.chat_postEphemeral(
+            channel=env.slack_help_channel,
+            thread_ts=ts,
+            user=resolver,
+            text="Cannot mark as resolved — this ticket is already resolved!",
+        )
+        return
 
     tkt = await Ticket.objects().where(Ticket.msg_ts == ts).first()
     if not tkt:
@@ -332,7 +344,7 @@ async def resolve(
             text=text,
             blocks=[Section(text), actions],
         )
-    if jev_decided and resolving_user.helper:
+    if jev_decided and resolving_user.helper and not resolving_user.hide_jev_notes:
         if credit_user is None:
             note = "Jev :tm: decided that no one gets credit for this one."
         elif credit_user.slack_id != resolving_user.slack_id:

@@ -17,6 +17,7 @@ from nephthys.views.home.knowledge import get_knowledge_view
 from nephthys.views.home.loading import get_loading_view
 from nephthys.views.home.macros import get_macros_view
 from nephthys.views.home.open_tickets import get_open_tickets_view
+from nephthys.views.home.preferences import get_preferences_view
 from nephthys.views.home.stats import get_stats_view
 from nephthys.views.home.tags import get_tags_view
 
@@ -107,6 +108,8 @@ async def open_app_home(
                     view = await get_decision_view(user)
                 case AppHomeView.KNOWLEDGE:
                     view = await get_knowledge_view(user_id, user)
+                case AppHomeView.PREFERENCES:
+                    view = await get_preferences_view(user)
 
         # Check that the request hasn't been superseded by another request while we were rendering
         user_last_requested_view = last_requested_views.get(user_id)

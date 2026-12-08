@@ -89,7 +89,7 @@ You can configure which models are used for different AI tasks.
 | Variable | Required? | Description | Default |
 | -------- | --------- | ----------- | ------- |
 | `AI_TITLE_MODEL` | Optional | Model for generating ticket titles | `anthropic/claude-haiku-5.5` |
-| `DECISION_BACKEND` | Optional | `local` uses the self-hosted classifiers (`LOCAL_CATEGORY_MODEL_PATH`, `FAQ_MODEL_PATH`); `jev` uses Jev for categories, team tags, FAQ matching, credit and stale closing | `local` |
+| `DECISION_BACKEND` | Optional | `local` uses the self-hosted classifiers (`LOCAL_CATEGORY_MODEL_PATH`, `FAQ_MODEL_PATH`); `jev` uses Jev for categories, team tags, FAQ matching, credit and stale closing, falling back to `AI_FALLBACK_MODEL` (Haiku 5.5) if Jev fails | `jev` |
 | `AI_CATEGORY_MODEL` | Optional | Jev model for categorising tickets | `jev-latest` |
 | `AI_HELP_MODEL` | Optional | Model for the "BETA ask ai" button | `anthropic/claude-haiku-5.5` |
 

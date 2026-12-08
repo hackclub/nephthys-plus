@@ -36,6 +36,7 @@ from nephthys.actions.reopen import reopen
 from nephthys.actions.resolve_confirm import resolve_button_callback
 from nephthys.actions.resolve_confirm import resolve_confirm_view_callback
 from nephthys.actions.tag_subscribe import tag_subscribe_callback
+from nephthys.actions.toggle_jev_notes import toggle_jev_notes_callback
 from nephthys.database.enums import FeedbackRating
 from nephthys.database.tables import Feedback
 from nephthys.database.tables import Ticket
@@ -248,6 +249,11 @@ async def edit_category_tag_view(
     ack: AsyncAck, body: Dict[str, Any], client: AsyncWebClient
 ):
     await edit_category_tag_view_callback(ack, body, client)
+
+
+@app.action("toggle-jev-notes")
+async def toggle_jev_notes(ack: AsyncAck, body: Dict[str, Any], client: AsyncWebClient):
+    await toggle_jev_notes_callback(ack, body, client)
 
 
 @app.action("tag-subscribe")

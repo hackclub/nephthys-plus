@@ -39,6 +39,7 @@ class User(Table, tablename="User"):
     skip_resolve_confirm = Boolean(
         default=False, db_column_name="skipResolveConfirm"
     )  # for resolve confirmation skip
+    hide_jev_notes = Boolean(default=False, db_column_name="hideJevNotes")
 
 
 class Ticket(Table, tablename="Ticket"):

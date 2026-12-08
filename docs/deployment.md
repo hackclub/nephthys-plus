@@ -42,7 +42,7 @@ You'll also need the IDs (`C...`) of the channels the bot uses: the help channel
 
 The template gives the app and database 100m CPU and 512 MiB memory each. Adjust them on the deployed resources if your workspace needs more.
 
-**Raise the app to at least 1 GiB of memory.** The default backend (`DECISION_BACKEND=local`) runs two classifiers and an embedding model inside the app, which peak around 520 MB on their own. In a container with less than 768 MB the bot still runs, but it logs `Local classifiers disabled` and sends no FAQ suggestions or category tags. The trained models and the embedding model are baked into the image, so nothing else needs setting.
+**Raise the app to at least 1 GiB of memory.** The `local` backend (`DECISION_BACKEND=local`) runs two classifiers and an embedding model inside the app, which peak around 520 MB on their own. In a container with less than 768 MB the bot still runs, but it logs `Local classifiers disabled` and sends no FAQ suggestions or category tags. The trained models and the embedding model are baked into the image, so nothing else needs setting.
 
 ## 3. Final prerequisites
 

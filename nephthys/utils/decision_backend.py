@@ -33,7 +33,7 @@ async def get_decision_backend() -> str:
     now = time.monotonic()
     if _cached and now - _cached[0] < _CACHE_SECONDS:
         return _cached[1]
-    default = env.decision_backend if env.decision_backend in BACKENDS else "local"
+    default = env.decision_backend if env.decision_backend in BACKENDS else "jev"
     try:
         backend = decide([v.backend for v in await DecisionVote.objects()], default)
     except Exception as e:
