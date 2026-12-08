@@ -422,7 +422,13 @@ async def handle_new_question(
         suggestion = event_suggestion(faq_match.event)
     if suggestion:
         try:
-            await reply_to_ticket(ticket=ticket, client=client, text=suggestion)
+            await reply_to_ticket(
+                ticket=ticket,
+                client=client,
+                text=suggestion,
+                # Turns "#channel" in a knowledge base answer into a link
+                link_names=bool(faq_match.entry and faq_match.entry.from_kb),
+            )
             await Ticket.update({Ticket.ai_reply_at: datetime.now(UTC)}).where(
                 (Ticket.msg_ts == ticket.msg_ts) & Ticket.ai_reply_at.is_null()
             )

@@ -252,6 +252,15 @@ def faq_section_url(entry: FaqEntry) -> str | None:
     return f"{env.transcript.faq_link}?focus_section_id={entry.section_id}"
 
 
+# An @ that Slack could read as a mention, but not one in an email or a URL
+_MENTION_AT = re.compile(r"(?<![\w.+\-/=])@(?=\w)")
+
+
+def defuse_mentions(text: str) -> str:
+    """Keeps "@name" readable without it pinging anyone."""
+    return _MENTION_AT.sub("@\u200b", text)
+
+
 def faq_suggestion_text(entry: FaqEntry) -> str:
     """The nudge: a link to the entry's FAQ section, or, for a knowledge base
     entry with no link, the answer itself."""
@@ -264,7 +273,12 @@ def faq_suggestion_text(entry: FaqEntry) -> str:
     from nephthys.views.knowledge import esc
     from nephthys.views.knowledge import quote
 
-    values = {"question": esc(entry.question), "answer": quote(entry.answer, 1500)}
+    # Sent with link_names so "#channel" becomes a link, which would also turn
+    # "@group" into a real ping
+    values = {
+        "question": defuse_mentions(esc(entry.question)),
+        "answer": defuse_mentions(quote(entry.answer, 1500)),
+    }
     # One pass, so a "{answer}" typed into a question stays as it is
     return re.sub(
         r"\{(question|answer)\}",
