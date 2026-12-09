@@ -10,7 +10,9 @@ from typing import Any
 
 from nephthys.utils.local_embed import enough_memory
 from nephthys.utils.local_embed import get_embedder
+from nephthys.utils.scrub import correct_typos
 from nephthys.utils.scrub import scrub
+from nephthys.utils.scrub import vocab_words
 
 DEFAULT_THRESHOLD = 0.45
 _model: dict[str, Any] | None = None
@@ -51,7 +53,9 @@ def _load() -> dict[str, Any] | None:
 
 def _predict(model: dict[str, Any], text: str) -> tuple[str, float]:
     if model.get("scrub"):
-        text = scrub(text)
+        if "_words" not in model:
+            model["_words"] = vocab_words(model["tfidf"], model.get("terms", ()))
+        text = correct_typos(scrub(text), model["_words"])
     x = model["tfidf"].transform([text])
     if model.get("embed"):
         # v2 models add bge embeddings to the TF-IDF features

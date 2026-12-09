@@ -18,7 +18,9 @@ from typing import Any
 from nephthys.utils.local_embed import EMBED_MODEL
 from nephthys.utils.local_embed import enough_memory
 from nephthys.utils.local_embed import get_embedder
+from nephthys.utils.scrub import correct_typos
 from nephthys.utils.scrub import scrub
+from nephthys.utils.scrub import vocab_words
 
 
 DEFAULT_THRESHOLD = 0.40
@@ -45,6 +47,8 @@ class _Loaded:
     embedder: Any
     threshold: float
     scrub: bool = False
+    words: list[str] | None = None
+    terms: tuple[str, ...] = ()
 
 
 _loaded: _Loaded | None = None
@@ -70,7 +74,8 @@ def _load() -> _Loaded | None:
 
         with open(path, "rb") as f:
             saved = pickle.load(f)
-        embedder = get_embedder(EMBED_MODEL)
+        # Use the embedder the model was trained with (older models use MiniLM).
+        embedder = get_embedder(saved.get("embed") or EMBED_MODEL)
         _loaded = _Loaded(
             labels=frozenset(saved["clf"].classes_),
             tfidf=saved["tfidf"],
@@ -78,6 +83,7 @@ def _load() -> _Loaded | None:
             embedder=embedder,
             threshold=_threshold(),
             scrub=bool(saved.get("scrub")),
+            terms=tuple(saved.get("terms", ())),
         )
         logging.info(f"Loaded local category model from {path}")
     except Exception:
@@ -88,7 +94,9 @@ def _load() -> _Loaded | None:
 
 def _predict(model: _Loaded, text: str) -> tuple[str, float]:
     if model.scrub:
-        text = scrub(text)
+        if model.words is None:
+            model.words = vocab_words(model.tfidf, model.terms)
+        text = correct_typos(scrub(text), model.words)
     import numpy as np
     import scipy.sparse as sp  # pyright: ignore[reportMissingImports]
 
