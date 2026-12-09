@@ -124,6 +124,50 @@ async def decisions(
         return await _text_decisions(state, questions)
 
 
+def parse_text_answers(
+    content: str, questions: dict[str, ChoiceQuestion]
+) -> dict[str, ChoiceAnswer]:
+    """Reads the fallback model's JSON reply. Providers don't all honour the
+    strict schema, so anything malformed is left out (callers treat a missing
+    answer as "no match") instead of failing the whole request."""
+    try:
+        raw = json.loads(content)
+    except ValueError:
+        logging.warning(f"{FALLBACK_MODEL} didn't reply with JSON: {content[:200]!r}")
+        return {}
+    if isinstance(raw, dict) and isinstance(raw.get("answers"), dict):
+        raw = raw["answers"]
+    if not isinstance(raw, dict):
+        logging.warning(
+            f"{FALLBACK_MODEL} replied with {type(raw).__name__}, not an object"
+        )
+        return {}
+    # With one question, some models answer it directly: {"choice": ..., "confidence": ...}
+    if len(questions) == 1 and "choice" in raw and next(iter(questions)) not in raw:
+        raw = {next(iter(questions)): raw}
+
+    answers: dict[str, ChoiceAnswer] = {}
+    for key, question in questions.items():
+        value = raw.get(key)
+        # A bare string is just the choice; there is no confidence to report
+        if isinstance(value, str):
+            value = {"choice": value}
+        if not isinstance(value, dict):
+            continue
+        choice = value.get("choice")
+        if not isinstance(choice, str) or choice not in question["criteria"]:
+            logging.warning(
+                f"{FALLBACK_MODEL} gave an invalid {key} choice: {choice!r}"
+            )
+            continue
+        answer = ChoiceAnswer(type="choice", choice=choice)
+        confidence = value.get("confidence")
+        if isinstance(confidence, (int, float)) and not isinstance(confidence, bool):
+            answer["confidence"] = min(max(float(confidence), 0.0), 1.0)
+        answers[key] = answer
+    return answers
+
+
 async def _text_decisions(
     state: str | dict | list, questions: dict[str, ChoiceQuestion]
 ) -> DecisionsResponse:
@@ -165,16 +209,11 @@ async def _text_decisions(
         temperature=0,
         extra_body=provider_routing(FALLBACK_MODEL),
     )
-    answers = json.loads(response.choices[0].message.content or "{}")
+    content = response.choices[0].message.content or "{}"
     usage = response.usage
     return {
         "model": FALLBACK_MODEL,
-        "answers": {
-            k: ChoiceAnswer(
-                type="choice", choice=v["choice"], confidence=v["confidence"]
-            )
-            for k, v in answers.items()
-        },
+        "answers": parse_text_answers(content, questions),
         "usage": {
             "input_tokens": usage.prompt_tokens if usage else 0,
             "output_tokens": usage.completion_tokens if usage else 0,
