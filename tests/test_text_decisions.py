@@ -12,7 +12,10 @@ def _question(*criteria: str) -> ChoiceQuestion:
     }
 
 
-QUESTIONS = {"faq": _question("How do I ship?", "none"), "event": _question("a", "none")}
+QUESTIONS = {
+    "faq": _question("How do I ship?", "none"),
+    "event": _question("a", "none"),
+}
 
 
 def test_well_formed_reply():
@@ -46,7 +49,9 @@ def test_bare_string_has_no_confidence():
 
 def test_wrapped_in_answers():
     reply = json.dumps({"answers": {"faq": {"choice": "none", "confidence": 1}}})
-    assert parse_text_answers(reply, {"faq": QUESTIONS["faq"]})["faq"]["choice"] == "none"
+    assert (
+        parse_text_answers(reply, {"faq": QUESTIONS["faq"]})["faq"]["choice"] == "none"
+    )
 
 
 def test_invalid_pieces_are_dropped_not_fatal():
