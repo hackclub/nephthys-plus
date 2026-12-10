@@ -12,7 +12,7 @@ def test_log_from_worker_thread_reaches_slack(monkeypatch):
         sent.append(text)
 
     monkeypatch.setattr(nlog, "send_heartbeat", fake_heartbeat)
-    handler = nlog.SlackHandler()
+    handler = nlog.SlackHandler(flush_seconds=0.01)
     logger = logging.getLogger("test.threadlog")
     logger.propagate = False
     logger.addHandler(handler)
@@ -35,3 +35,86 @@ def test_no_loop_ever_is_ignored():
     t = threading.Thread(target=logger.error, args=("nothing running",))
     t.start()
     t.join()
+
+
+def _capture(monkeypatch) -> list[tuple[str, list[str]]]:
+    sent: list[tuple[str, list[str]]] = []
+
+    async def fake_heartbeat(text, extra=None):
+        sent.append((text, list(extra or [])))
+
+    monkeypatch.setattr(nlog, "send_heartbeat", fake_heartbeat)
+    return sent
+
+
+def _logger(name: str, handler: logging.Handler) -> logging.Logger:
+    logger = logging.getLogger(name)
+    logger.propagate = False
+    logger.handlers = [handler]
+    return logger
+
+
+def test_repeats_in_one_window_are_one_post(monkeypatch):
+    sent = _capture(monkeypatch)
+    handler = nlog.SlackHandler(flush_seconds=0.05)
+    logger = _logger("test.burst", handler)
+
+    async def main():
+        for ticket in (101, 102, 103):
+            logger.error("Failed to close ticket %d for U0123456789", ticket)
+        logger.warning("Something else happened")
+        await asyncio.sleep(0.2)
+
+    asyncio.run(main())
+    assert len(sent) == 1
+    text, _ = sent[0]
+    assert "×3" in text
+    assert "Something else happened" in text
+    assert text.startswith("*4 log messages*")
+
+
+def test_repeats_after_a_post_are_held_then_counted(monkeypatch):
+    sent = _capture(monkeypatch)
+    handler = nlog.SlackHandler(flush_seconds=0.02, cooldown_seconds=0.15)
+    logger = _logger("test.cooldown", handler)
+
+    async def main():
+        logger.error("Timed out after 30s")
+        await asyncio.sleep(0.06)
+        # Within the cooldown: counted, not posted
+        logger.error("Timed out after 31s")
+        logger.error("Timed out after 32s")
+        await asyncio.sleep(0.06)
+        assert len(sent) == 1
+        # After the cooldown the held repeats ride along with the next post
+        await asyncio.sleep(0.1)
+        logger.error("Timed out after 33s")
+        await asyncio.sleep(0.06)
+
+    asyncio.run(main())
+    assert len(sent) == 2
+    assert "2 more since last time" in sent[1][0]
+
+
+def test_held_repeats_are_reported_when_the_cooldown_ends(monkeypatch):
+    sent = _capture(monkeypatch)
+    handler = nlog.SlackHandler(flush_seconds=0.02, cooldown_seconds=0.1)
+    logger = _logger("test.expiry", handler)
+
+    async def main():
+        logger.error("Database unreachable (attempt 1)")
+        await asyncio.sleep(0.05)
+        logger.error("Database unreachable (attempt 2)")
+        # Nothing else is logged; the handler reports the repeat by itself
+        await asyncio.sleep(1.3)
+
+    asyncio.run(main())
+    assert len(sent) == 2
+    assert "1 more since last time" in sent[1][0]
+
+
+def test_error_key_ignores_ids_and_numbers():
+    a = nlog.error_key("x", "Ticket 12 failed for U0123456789 at 1712.5", False)
+    b = nlog.error_key("x", "Ticket 99 failed for U0ABCDEFGHI at 1800.1", False)
+    assert a == b
+    assert nlog.error_key("x", "anything", True) == ("x", None)
