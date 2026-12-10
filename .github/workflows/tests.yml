@@ -1,0 +1,31 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - uses: actions/setup-python@v4
+      - name: Install uv
+        uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+      - name: Install project dependencies
+        run: uv sync --locked --dev
+      - name: Run pytest
+        run: uv run pytest -q
+        env:
+          # Dummy values so nephthys.utils.env loads; tests never call Slack
+          SLACK_BOT_TOKEN: xoxb-test
+          SLACK_USER_TOKEN: xoxp-test
+          SLACK_SIGNING_SECRET: test
+          SLACK_HELP_CHANNEL: C_HELP
+          SLACK_BTS_CHANNEL: C_BTS
+          SLACK_MAINTAINER_ID: U_MAINT
