@@ -531,6 +531,28 @@ def get_forwarded_ticket_user(event: dict[str, Any]) -> str | None:
     return source_user_id if isinstance(source_user_id, str) else None
 
 
+async def delete_slackbot_response(event: dict[str, Any]) -> None:
+    """Remove a Slackbot auto-response from the help channel.
+
+    Custom Slackbot responses fire on keywords in people's questions and clutter
+    the channel. The bot token can't delete Slackbot's messages, so this goes
+    through the same path as ?deleteop.
+    """
+    if not env.delete_slackbot_responses:
+        return
+    if event.get("channel") != env.slack_help_channel:
+        return
+    if not await prometheus.can_delete_others():
+        return
+    ts = event["ts"]
+    if await prometheus.delete_message(
+        ts=ts,
+        channel=event["channel"],
+        reason="Slackbot auto-response in the help channel",
+    ):
+        logging.info(f"Deleted Slackbot auto-response ts={ts}")
+
+
 async def on_message(event: dict[str, Any], client: AsyncWebClient):
     """
     Handle incoming messages in Slack.
@@ -544,6 +566,9 @@ async def on_message(event: dict[str, Any], client: AsyncWebClient):
         await handle_new_question(forwarded_event, client, db_user)
         return
 
+    if event.get("subtype") == "slackbot_response":
+        await delete_slackbot_response(event)
+        return
     if "subtype" in event and event["subtype"] not in ALLOWED_SUBTYPES:
         return
     if "bot_id" in event and not (event.get("user") and event.get("thread_ts")):

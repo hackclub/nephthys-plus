@@ -190,6 +190,7 @@ You may wish to disable the daily summary for every low-traffic support channels
 | Variable | Description | Default |
 | -------- | ----------- | ------- |
 | `DAILY_SUMMARY` | Set this to false to disable daily summary messages in the BTS channel | `true` |
+| `DELETE_SLACKBOT_RESPONSES` | Set this to false to keep Slackbot auto-responses in the help channel. When on, Nephthys deletes them as they're posted, which needs a Prometheus API key or a workspace admin `SLACK_USER_TOKEN`; without either it leaves them alone | `true` |
 | `CREDIT_NON_HELPERS` | Set this to false to only credit helpers for resolved tickets (non-helpers are never credited) | `true` |
 | `ANCHOR_APPROVALS_REQUIRED` | How many distinct helpers (the proposer counts as one) must approve a change to the channel anchor before it goes live | `3` |
 | `ANCHOR_PROPOSAL_EXPIRY_DAYS` | How many days a pending anchor change waits for approvals before it's discarded; set to `0` to never expire | `21` |

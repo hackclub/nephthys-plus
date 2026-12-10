@@ -64,7 +64,7 @@ All of these are template parameters, and map to the environment variables in [c
 - **Helper OAuth client ID, client secret and token encryption key**: let helpers connect their Slack accounts so macros can delete their own trigger messages. Set all three and add `https://your-domain/slack/oauth/callback` to the Slack app's redirect URLs. Generate the key with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`
 - **HCA client ID and secret**: the Lobby and API keys. Create an OAuth app on [Hack Club Auth](https://auth.hackclub.com/developer/apps/new) with the `slack_id` scope and the redirect URI `https://your-domain/oauth/callback`. Set both or neither. The session secret is generated for you
 - **Custom messages**: when Program isn't a built-in name, you can change the bot's messages by adding environment variables to the app, such as `TICKET_CREATE`, `FIRST_TICKET_CREATE`, `TICKET_RESOLVE` or `RESOLVE_TICKET_BUTTON`, plus the FAQ settings (`FAQ_CANVAS_ID` turns on AI linking to the exact FAQ answer). See [Custom program text](configuration.md#custom-program-text) for the full list. Macro replies keep their defaults
-- **Prometheus API key**: audited deletion for `?threadrip` and `?deleteop`
+- **Prometheus API key**: audited deletion for `?threadrip` and `?deleteop`, and for removing Slackbot auto-responses from the help channel
 - **Ticket feedback, daily summary, credit non-helpers, stale ticket days, log level**: feature switches, see [configuration.md](configuration.md)
 
 ## Optional upgrade: Nephthys Sharp
