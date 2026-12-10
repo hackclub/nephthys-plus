@@ -532,7 +532,7 @@ def get_forwarded_ticket_user(event: dict[str, Any]) -> str | None:
 
 
 async def delete_slackbot_response(event: dict[str, Any]) -> None:
-    """Remove a Slackbot auto-response from the help channel.
+    """Remove a top-level Slackbot auto-response from the help channel.
 
     Custom Slackbot responses fire on keywords in people's questions and clutter
     the channel. The bot token can't delete Slackbot's messages, so this goes
@@ -541,6 +541,9 @@ async def delete_slackbot_response(event: dict[str, Any]) -> None:
     if not env.delete_slackbot_responses:
         return
     if event.get("channel") != env.slack_help_channel:
+        return
+    if event.get("thread_ts") and event["thread_ts"] != event.get("ts"):
+        # Only top-level responses; leave replies in threads alone
         return
     if not await prometheus.can_delete_others():
         return

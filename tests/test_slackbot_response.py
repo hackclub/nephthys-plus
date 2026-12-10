@@ -56,3 +56,10 @@ def test_other_channels_are_left_alone(monkeypatch):
     deleted = _setup(monkeypatch)
     asyncio.run(mc.on_message(_event("C_OTHER"), client=None))  # type: ignore[arg-type]
     assert deleted == []
+
+
+def test_thread_replies_are_left_alone(monkeypatch):
+    deleted = _setup(monkeypatch)
+    event = {**_event(), "thread_ts": "1789999999.000100"}
+    asyncio.run(mc.on_message(event, client=None))  # type: ignore[arg-type]
+    assert deleted == []
