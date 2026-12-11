@@ -53,7 +53,13 @@ async def update_helpers():
             )
 
     if new_users:
-        await User.insert(*new_users)
+        # another event (e.g. a concurrent join or a new ticket) may have created
+        # the user since the existence check above, so upsert instead of insert
+        await User.insert(*new_users).on_conflict(
+            target=User.slack_id,
+            action="DO UPDATE",
+            values=[User.helper],
+        )
 
     # ensure the bot maintainer is an admin
     await User.update({User.admin: True}).where(
