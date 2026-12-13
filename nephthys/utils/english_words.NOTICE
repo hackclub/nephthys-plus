@@ -1,0 +1,15 @@
+english_words.txt.gz holds the words of four letters or more from the 2of12inf
+list in 12dicts 6.0.2 (http://wordlist.aspell.net/12dicts/), compiled by Alan
+Beale, with its "%" and "!" markers removed. 2of12inf is built on AGID, whose
+notice follows.
+
+  Copyright 2000 by Kevin Atkinson
+
+  Permission to use, copy, modify, distribute and sell this database,
+  the associated scripts, the output created form the scripts and its
+  documentation for any purpose is hereby granted without fee,
+  provided that the above copyright notice appears in all copies and
+  that both that copyright notice and this permission notice appear in
+  supporting documentation. Kevin Atkinson makes no representations
+  about the suitability of this array for any purpose. It is provided
+  "as is" without express or implied warranty.

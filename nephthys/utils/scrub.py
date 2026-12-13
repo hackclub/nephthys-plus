@@ -1,6 +1,10 @@
 # Removes anything identifying from a message before it is turned into features,
 # both when training the local classifiers and when using them, so the two match.
+import gzip
 import re
+from collections.abc import Collection
+from functools import cache
+from pathlib import Path
 
 _SLACK_MENTION = re.compile(r"<[@#!][^>]*>")
 _SLACK_LINK = re.compile(r"<https?://[^>]*>")
@@ -22,18 +26,15 @@ def scrub(text: str) -> str:
     return " ".join(text.lower().split())
 
 
-# Real four-letter words that are one letter short of another word the models know
-REAL_SHORT_WORDS = {
-    "quit",
-    "mail",
-    "pint",
-    "pain",
-    "lock",
-    "bank",
-    "form",
-    "flag",
-    "ping",
-}
+_ENGLISH_WORDS = Path(__file__).with_name("english_words.txt.gz")
+
+
+@cache
+def english_words() -> frozenset[str]:
+    """Common English words and their inflected forms, four letters or longer
+    (the 12dicts 2of12inf list, see english_words.NOTICE). A word in here is spelt
+    right, so it is never treated as a typo."""
+    return frozenset(gzip.decompress(_ENGLISH_WORDS.read_bytes()).decode().split())
 
 
 def vocab_words(tfidf, extra=()) -> list[str]:
@@ -67,22 +68,22 @@ def _distance(a: str, b: str) -> int:
     return prev[-1]
 
 
-def correct_typos(text: str, words: list[str]) -> str:
-    """Replace words the model has never seen with the closest word it knows, so
-    "frfaud" is read as "fraud". A word may be one edit away (two if it has eight
-    letters or more), where a swapped pair of letters counts as one edit, and must
-    start with the same letter. Four-letter words are only fixed when a single
-    letter is missing ("frud" is "fraud")."""
+def correct_typos(
+    text: str, words: list[str], dictionary: Collection[str] | None = None
+) -> str:
+    """Replace misspelt words the model has never seen with the closest word it
+    knows, so "frfaud" is read as "fraud". Real English words (`dictionary`,
+    by default english_words()) are left alone even when the model doesn't know
+    them, so "nice" never becomes "niche". A word may be one edit away (two if it
+    has eight letters or more), where a swapped pair of letters counts as one
+    edit, and must start with the same letter. Four-letter words are only fixed
+    when a single letter is missing ("frud" is "fraud")."""
     known = set(words)
+    real = english_words() if dictionary is None else dictionary
     out = []
     for token in text.split():
         core = token.strip(".,!?;:()\"'")
-        if (
-            len(core) >= 4
-            and core.isalpha()
-            and core not in known
-            and core not in REAL_SHORT_WORDS
-        ):
+        if len(core) >= 4 and core.isalpha() and core not in known and core not in real:
             limit = 2 if len(core) >= 8 else 1
             pool = [
                 w for w in words if w[0] == core[0] and abs(len(w) - len(core)) <= limit
