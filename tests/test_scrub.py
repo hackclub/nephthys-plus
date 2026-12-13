@@ -32,3 +32,36 @@ def test_swapped_letters_and_longer_words():
     assert correct_typos("my shipwrghts", words) == "my shipwrights"
     assert correct_typos("stardence", words) == "stardance"
     assert correct_typos("quit", ["quite"]) == "quit"
+
+
+def test_real_words_are_never_rewritten():
+    from nephthys.utils.scrub import correct_typos
+
+    # What the classifier test thread showed on Dec 9: each of these is a real
+    # word that sits one or two edits from a word the model knows
+    words = ["niche", "prove", "relating", "respond", "payments", "classifier"]
+    assert correct_typos("nice", words) == "nice"
+    assert correct_typos("let me actually probe it", words) == (
+        "let me actually probe it"
+    )
+    assert correct_typos("a local classifier replacing jev", words) == (
+        "a local classifier replacing jev"
+    )
+    assert correct_typos("it responds a bit after", words) == (
+        "it responds a bit after"
+    )
+    assert correct_typos("help with my grant payment", words) == (
+        "help with my grant payment"
+    )
+    # Misspellings in the same messages are still fixed
+    assert correct_typos("a local classifer", words) == "a local classifier"
+    assert correct_typos("i quite like it, benned", ["banned"]) == (
+        "i quite like it, banned"
+    )
+
+
+def test_dictionary_can_be_swapped():
+    from nephthys.utils.scrub import correct_typos
+
+    assert correct_typos("nice", ["niche"], dictionary=()) == "niche"
+    assert correct_typos("nice", ["niche"], dictionary={"nice"}) == "nice"
