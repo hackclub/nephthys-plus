@@ -130,6 +130,17 @@ Log level definitions are roughly as follows:
 | `LOG_LEVEL` | Optional | Set the default log level | `WARNING` |
 | `LOG_LEVEL_STDERR` | Optional | Override the log level for console output | Value of LOG_LEVEL |
 
+Warnings and errors are also posted to `SLACK_HEARTBEAT_CHANNEL`, and errors ping `SLACK_MAINTAINER_ID`. Logs that come from the same place with the same exception type, and differ only in ids or numbers, count as one error. Each error is posted once per window with a count, then its repeats are only counted for a cooldown and reported as "N more since last time".
+
+<!-- prettier-ignore -->
+| Variable | Required? | Description | Default |
+| -------- | --------- | ----------- | ------- |
+| `SLACK_LOG_FLUSH_SECONDS` | Optional | Collect logs for this long and post them as one message | `60` |
+| `SLACK_LOG_COOLDOWN_SECONDS` | Optional | After an error is posted, only count its repeats for this long | `1800` |
+| `SLACK_LOG_MAX_PINGS` | Optional | How many times one error pings the maintainer per reset window. Later posts of it in that window don't ping. `0` means no limit | `3` |
+| `SLACK_LOG_PING_RESET_SECONDS` | Optional | An error's ping count starts over this long after its first ping. `0` means only when the bot restarts | `86400` (a day) |
+| `SLACK_LOG_SUMMARY` | Optional | When a cooldown ends with repeats held back, post their count on its own. If `false`, the count only shows the next time the error is posted | `true` |
+
 ## Ticket feedback
 
 Enabling this feature prompts the asker of a question to give feedback after their ticket is resolved. Feedback is stored in the database.
