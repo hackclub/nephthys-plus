@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 import re
 import sys
 import threading
@@ -39,12 +40,6 @@ async def send_heartbeat(heartbeat: str, messages: list[str] | None = None):
 # Loggers whose records must never be posted to Slack: posting to Slack uses
 # these libraries, so a Slack/network failure would otherwise loop.
 _SLACK_IGNORED_LOGGERS = ("slack_sdk", "aiohttp", "httpx", "opentelemetry")
-# Records are collected and posted together once per window, so a burst of
-# failures becomes one message instead of one per record
-_SLACK_FLUSH_SECONDS = 60
-# After a kind of message is posted, repeats are only counted for this long,
-# then reported with the next post (or on their own once it runs out)
-_SLACK_COOLDOWN_SECONDS = 30 * 60
 _OUT_OF_CREDITS_COOLDOWN_SECONDS = 3600
 # Bounds so a flood of distinct messages can't grow memory without limit
 _SLACK_MAX_PENDING = 500
@@ -60,14 +55,34 @@ _OUT_OF_CREDITS = re.compile(
 _NOISE = re.compile(r"\b[0-9a-f]{8,}\b|\b[UCFTWDG][A-Z0-9]{8,}\b|\d+(\.\d+)?")
 _in_slack_handler: ContextVar[bool] = ContextVar("in_slack_handler", default=False)
 
-ErrorKey = tuple[str, str | None]
+# Logger, message without ids and numbers, exception type, and where it happened
+ErrorKey = tuple[str, str | None, str | None, str | None]
 
 
-def error_key(logger_name: str, message: str, out_of_credits: bool) -> ErrorKey:
+def error_key(
+    logger_name: str,
+    message: str,
+    out_of_credits: bool,
+    exc_type: str | None = None,
+    location: str | None = None,
+) -> ErrorKey:
     """What makes two log messages "the same error" for grouping."""
     if out_of_credits:
-        return (logger_name, None)
-    return (logger_name, _NOISE.sub("#", message)[:300])
+        return (logger_name, None, None, None)
+    return (logger_name, _NOISE.sub("#", message)[:300], exc_type, location)
+
+
+def _signature(record: logging.LogRecord) -> tuple[str | None, str | None]:
+    """The exception type and the place the error came from: the innermost
+    frame of the exception's traceback, else the logging call."""
+    exc = record.exc_info[1] if record.exc_info else None
+    tb = exc.__traceback__ if exc else None
+    if exc is None or tb is None:
+        return None, f"{os.path.basename(record.pathname)}:{record.lineno}"
+    while tb.tb_next is not None:
+        tb = tb.tb_next
+    location = f"{os.path.basename(tb.tb_frame.f_code.co_filename)}:{tb.tb_lineno}"
+    return type(exc).__name__, location
 
 
 @dataclass
@@ -112,24 +127,47 @@ def _line(p: _Pending, count: int = 1, earlier: int = 0) -> str:
 class SlackHandler(logging.Handler):
     """Posts WARNING+ log records to the Slack heartbeat channel, grouped.
 
-    Records are collected for a minute and posted as one message. Records that
-    differ only in ids or numbers count as the same error: within a window they
-    are posted once with a count, and after one is posted its repeats are only
-    counted for a while, then reported as "N more since last time".
+    Records are collected for a window and posted as one message. Records from
+    the same logger, call site and exception type that differ only in ids or
+    numbers count as the same error: within a window they are posted once with
+    a count, and after one is posted its repeats are only counted for a
+    cooldown, then reported as "N more since last time". Each error pings the
+    maintainer at most max_pings times (0 for no limit) per ping_reset_seconds
+    (0 for until restart), counted from its first ping. Defaults come from the
+    SLACK_LOG_* settings.
     """
 
     def __init__(
         self,
         level: int = logging.WARNING,
-        flush_seconds: float = _SLACK_FLUSH_SECONDS,
-        cooldown_seconds: float = _SLACK_COOLDOWN_SECONDS,
+        flush_seconds: float | None = None,
+        cooldown_seconds: float | None = None,
+        max_pings: int | None = None,
+        ping_reset_seconds: float | None = None,
+        summary: bool | None = None,
     ):
         super().__init__(level)
-        self.flush_seconds = flush_seconds
-        self.cooldown_seconds = cooldown_seconds
+        self.flush_seconds = (
+            env.slack_log_flush_seconds if flush_seconds is None else flush_seconds
+        )
+        self.cooldown_seconds = (
+            env.slack_log_cooldown_seconds
+            if cooldown_seconds is None
+            else cooldown_seconds
+        )
+        self.max_pings = env.slack_log_max_pings if max_pings is None else max_pings
+        self.ping_reset_seconds = (
+            env.slack_log_ping_reset_seconds
+            if ping_reset_seconds is None
+            else ping_reset_seconds
+        )
+        self.summary = env.slack_log_summary if summary is None else summary
         self._pending: list[_Pending] = []
         self._dropped = 0
         self._held: dict[ErrorKey, _Held] = {}
+        # How many times each error has pinged the maintainer, and when the
+        # first of those pings was
+        self._pings: dict[ErrorKey, tuple[int, float]] = {}
         # emit() can run on worker threads; this guards _pending and _dropped
         self._pending_lock = threading.Lock()
         self._flush_handle: asyncio.TimerHandle | None = None
@@ -170,8 +208,9 @@ class SlackHandler(logging.Handler):
         traceback = None
         if record.exc_info:
             traceback = logging.Formatter().formatException(record.exc_info)
+        exc_type, location = _signature(record)
         pending = _Pending(
-            key=error_key(record.name, message, out_of_credits),
+            key=error_key(record.name, message, out_of_credits, exc_type, location),
             levelno=levelno,
             levelname=levelname,
             name=record.name,
@@ -255,13 +294,36 @@ class SlackHandler(logging.Handler):
             )
         while len(self._held) > _SLACK_MAX_KEYS:
             del self._held[next(iter(self._held))]
+        if not self.summary:
+            # Repeats are still counted on the error's next post, just never
+            # posted on their own
+            expired = {}
         return list(groups.values()), list(expired.values()), dropped
+
+    def _take_pings(self, groups: list[_Group], now: float) -> bool:
+        """Whether this post should ping the maintainer: it has an error that
+        hasn't used up its pings. Counts a ping for each such error."""
+        ping = False
+        for g in groups:
+            if g.first.levelno < logging.ERROR:
+                continue
+            sent, since = self._pings.pop(g.first.key, (0, now))
+            if self.ping_reset_seconds and now - since >= self.ping_reset_seconds:
+                sent, since = 0, now
+            if not self.max_pings or sent < self.max_pings:
+                sent += 1
+                ping = True
+            # Re-inserted so the oldest-used errors are the ones trimmed
+            self._pings[g.first.key] = (sent, since)
+        while len(self._pings) > _SLACK_MAX_KEYS:
+            del self._pings[next(iter(self._pings))]
+        return ping
 
     def _arm_expiry(self, loop: asyncio.AbstractEventLoop, now: float):
         """Makes sure held-back repeats are reported once their cooldown runs
         out, even if nothing else is logged by then."""
         due = [h.sent_at + h.cooldown for h in self._held.values() if h.held]
-        if not due:
+        if not due or not self.summary:
             return
         at = min(due) + 1
         if self._expiry_handle is not None:
@@ -302,9 +364,7 @@ class SlackHandler(logging.Handler):
             for g in groups
             if g.traceback
         ][:_SLACK_MAX_TRACEBACKS]
-        if env.slack_maintainer_id and any(
-            g.first.levelno >= logging.ERROR for g in groups
-        ):
+        if self._take_pings(groups, now) and env.slack_maintainer_id:
             extra.append(f"cc <@{env.slack_maintainer_id}>")
         try:
             await send_heartbeat(text[:3000], extra)

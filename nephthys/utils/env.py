@@ -212,6 +212,27 @@ class Environment:
         )
 
         self.slack_heartbeat_channel = os.environ.get("SLACK_HEARTBEAT_CHANNEL")
+        # Warnings and errors posted to the heartbeat channel are collected for
+        # this long and posted together
+        self.slack_log_flush_seconds = float(
+            os.environ.get("SLACK_LOG_FLUSH_SECONDS", "60")
+        )
+        # After an error is posted, its repeats are only counted for this long
+        self.slack_log_cooldown_seconds = float(
+            os.environ.get("SLACK_LOG_COOLDOWN_SECONDS", "1800")
+        )
+        # How many times one kind of error pings the maintainer per reset
+        # window. 0 means no limit
+        self.slack_log_max_pings = max(
+            0, int(os.environ.get("SLACK_LOG_MAX_PINGS", "3"))
+        )
+        # An error's ping count starts over this long after its first ping.
+        # 0 means it only starts over when the bot restarts
+        self.slack_log_ping_reset_seconds = max(
+            0.0, float(os.environ.get("SLACK_LOG_PING_RESET_SECONDS", "86400"))
+        )
+        # Post "N more since last time" when a cooldown ends with held repeats
+        self.slack_log_summary = get_environ_bool("SLACK_LOG_SUMMARY", default=True)
 
         # Stale ticket auto-close: number of days of inactivity before closing
         # Set to a positive integer to enable, leave unset to disable
