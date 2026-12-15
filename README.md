@@ -54,6 +54,8 @@ Program-specific macros can be added from the App Home (see below) without touch
 
 AI answers generated after the AI response migration are saved in `ai_response` before they are posted. `?wrong` records the helper, optional reason, and rejection and removal times alongside the original question, answer, model, program, and Slack message identifiers. These records survive ticket deletion for future feedback review; they are not automatically used for training. Older, untracked answers and other bot replies are left alone. If Slack deletion fails, the feedback stays saved and the macro can be retried.
 
+Helpers and admins can review that feedback from the **AI Feedback** tab on the bot's App Home — no database access needed. It lists reported answers (newest first, with a switch to browse every saved answer), showing the helper's reason, the model and program, and the question; each entry can be opened in Slack or expanded into a modal with the full question and answer.
+
 #### Custom Program Macros
 
 Helpers and admins can add, edit, and delete custom program macros from the **Macros** tab on the bot's App Home. Each macro can optionally be set to keep the ticket open (instead of resolving it) or to run on closed tickets.

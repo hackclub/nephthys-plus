@@ -10,6 +10,7 @@ from slack_sdk.web.async_client import AsyncWebClient
 from nephthys.database.tables import User
 from nephthys.utils.performance import perf_timer
 from nephthys.views.home import AppHomeView
+from nephthys.views.home.ai_feedback import get_ai_feedback_view
 from nephthys.views.home.dashboard import get_dashboard_view
 from nephthys.views.home.decision import get_decision_view
 from nephthys.views.home.error import get_error_view
@@ -26,6 +27,7 @@ from nephthys.views.home.tags import get_tags_view
 class RequestedView:
     home_type: AppHomeView
     page: int | None = None
+    feedback_filter: str | None = None
 
 
 DEFAULT_VIEW = AppHomeView.DASHBOARD
@@ -75,8 +77,9 @@ async def open_app_home(
     client: AsyncWebClient,
     user_id: str,
     page: int | None = None,
+    feedback_filter: str | None = None,
 ):
-    last_requested_views[user_id] = RequestedView(home_type, page)
+    last_requested_views[user_id] = RequestedView(home_type, page, feedback_filter)
     loading_view = get_loading_view(home_type)
     try:
         await client.views_publish(view=loading_view, user_id=user_id)
@@ -104,6 +107,10 @@ async def open_app_home(
                     view = await get_stats_view(user)
                 case AppHomeView.MACROS:
                     view = await get_macros_view(user)
+                case AppHomeView.AI_FEEDBACK:
+                    view = await get_ai_feedback_view(
+                        user, filt=feedback_filter or "reported", page=page or 1
+                    )
                 case AppHomeView.DECISIONS:
                     view = await get_decision_view(user)
                 case AppHomeView.KNOWLEDGE:
@@ -114,7 +121,9 @@ async def open_app_home(
         # Check that the request hasn't been superseded by another request while we were rendering
         user_last_requested_view = last_requested_views.get(user_id)
         if user_last_requested_view:
-            if user_last_requested_view != RequestedView(home_type, page):
+            if user_last_requested_view != RequestedView(
+                home_type, page, feedback_filter
+            ):
                 logging.info(
                     f"Ignoring stale view request slack_id={user_id} view={home_type} page={page}"
                 )

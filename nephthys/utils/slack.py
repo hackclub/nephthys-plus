@@ -14,6 +14,8 @@ from slack_bolt.context.ack.async_ack import AsyncAck
 from slack_sdk.web.async_client import AsyncWebClient
 
 from nephthys.actions import knowledge as kb_actions
+from nephthys.actions.ai_feedback import navigate_ai_feedback
+from nephthys.actions.ai_feedback import open_ai_feedback_modal
 from nephthys.actions.ask_ai import ask_ai
 from nephthys.actions.assign_category_tag import assign_category_tag_callback
 from nephthys.actions.assign_team_tag import assign_team_tag_callback
@@ -199,6 +201,25 @@ async def handle_open_tickets_page(
     user_id = body["user"]["id"]
     page = int(body["actions"][0]["action_id"].rsplit("-", 1)[-1])
     await open_app_home(AppHomeView.OPEN_TICKETS, client, user_id, page=page)
+
+
+@app.action(re.compile(r"ai-feedback-(page|filter)-(reported|all)(?:-(\d+))?$"))
+async def handle_ai_feedback_nav(
+    ack: AsyncAck, body: Dict[str, Any], client: AsyncWebClient
+):
+    await navigate_ai_feedback(ack, body, client)
+
+
+@app.action("ai-feedback-view")
+async def handle_ai_feedback_details(
+    ack: AsyncAck, body: Dict[str, Any], client: AsyncWebClient
+):
+    await open_ai_feedback_modal(ack, body, client)
+
+
+@app.action(re.compile(r"ai-feedback-open-\d+"))
+async def handle_ai_feedback_open_link(ack: AsyncAck):
+    await ack()
 
 
 @app.event("member_joined_channel")
