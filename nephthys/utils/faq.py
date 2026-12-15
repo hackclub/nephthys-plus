@@ -420,6 +420,16 @@ def event_suggestion(event: EventChannel) -> str:
     )
 
 
+def is_event_suggestion(text: str) -> bool:
+    """Recognize an untracked redirect using the complete configured template."""
+    template = env.transcript.event_channel_suggestion
+    if "{program}" not in template or "{channel}" not in template:
+        return False
+    pattern = re.escape(template).replace(re.escape("{program}"), r"[^<>\n]+")
+    pattern = pattern.replace(re.escape("{channel}"), r"<#C[A-Z0-9]+(?:\|[^>\n]+)?>")
+    return re.fullmatch(pattern, text) is not None
+
+
 def _regex_event(text: str, events: list[EventChannel]) -> EventChannel | None:
     """The one event whose name is mentioned in the message, if exactly one is."""
     lowered = text.lower()

@@ -13,26 +13,40 @@ from slack_sdk.web.async_client import AsyncWebClient
 from nephthys.actions import ask_ai as ai
 from nephthys.database.enums import TicketStatus
 from nephthys.database.tables import AiResponse
+from nephthys.database.tables import BotMessage
 from nephthys.database.tables import Ticket
 from nephthys.database.tables import User
 from nephthys.events.message_creation import handle_message_in_thread
 from nephthys.macros import run_macro
 from nephthys.utils.env import env
+from nephthys.utils.ticket_methods import reply_to_ticket
 
 
 @pytest.fixture
 def responses(monkeypatch, tmp_path):
-    monkeypatch.setattr(
-        AiResponse._meta, "_db", SQLiteEngine(path=str(tmp_path / "ai.db"))
-    )
+    engine = SQLiteEngine(path=str(tmp_path / "ai.db"))
+    monkeypatch.setattr(AiResponse._meta, "_db", engine)
+    monkeypatch.setattr(BotMessage._meta, "_db", engine)
     monkeypatch.setattr(env, "slack_help_channel", "C_HELP")
     monkeypatch.setattr(env, "program", "help")
     monkeypatch.setattr(env, "helper_oauth", False)
     monkeypatch.setattr(env, "prometheus_api_key", None)
     monkeypatch.setattr(env, "workspace_admin_available", AsyncMock(return_value=True))
-    client = SimpleNamespace(chat_delete=AsyncMock(), chat_postEphemeral=AsyncMock())
+    client = SimpleNamespace(
+        chat_delete=AsyncMock(),
+        chat_postEphemeral=AsyncMock(),
+        auth_test=AsyncMock(return_value={"user_id": "U_BOT", "bot_id": "B_BOT"}),
+        conversations_replies=AsyncMock(return_value={"messages": []}),
+        chat_postMessage=AsyncMock(
+            return_value={"message": {"ts": "3.0", "thread_ts": "1.0"}}
+        ),
+    )
     monkeypatch.setattr(env, "slack_client", client)
     AiResponse.create_table().run_sync()
+    # BotMessage only needs the referenced ticket ID in these persistence tests.
+    AiResponse.raw('CREATE TABLE "Ticket" (id INTEGER PRIMARY KEY)').run_sync()
+    AiResponse.raw('INSERT INTO "Ticket" (id) VALUES (1), (2)').run_sync()
+    BotMessage.create_table().run_sync()
     return client
 
 
@@ -55,7 +69,9 @@ async def save_answer(**overrides):
 async def wrong(text="?wrong", status=TicketStatus.OPEN):
     return await run_macro(
         name="wrong",
-        ticket=Ticket(id=1, msg_ts="1.0", status=status),
+        ticket=Ticket(
+            id=1, msg_ts="1.0", description="Where do leaders ask?", status=status
+        ),
         helper=User(id=2, slack_id="U_HELPER", helper=True),
         macro_ts="9.0",
         text=text,
@@ -149,6 +165,167 @@ def test_failed_feedback_save_does_not_delete(responses, monkeypatch):
         with pytest.raises(RuntimeError, match="database down"):
             await wrong()
         responses.chat_delete.assert_not_awaited()
+
+    asyncio.run(scenario())
+
+
+def test_untracked_event_suggestion_is_preserved_before_removal(responses):
+    async def scenario():
+        await BotMessage(ts="2.0", channel_id="C_HELP", ticket=1).save()
+        await BotMessage(ts="3.0", channel_id="C_HELP", ticket=1).save()
+        responses.conversations_replies.side_effect = [
+            {
+                "messages": [event_reply(ts="2.0")],
+                "response_metadata": {"next_cursor": "next"},
+            },
+            {
+                "messages": [
+                    event_reply(ts="3.0"),
+                    {
+                        "ts": "4.0",
+                        "text": "please continue this in <#CLEADERS>!",
+                        "user": "U_HELPER",
+                        "thread_ts": "1.0",
+                    },
+                ]
+            },
+        ]
+
+        async def delete(**kwargs):
+            if kwargs["ts"] == "9.0":
+                return
+            assert kwargs["ts"] == "3.0"
+            saved = await AiResponse.objects().first()
+            assert saved is not None
+            assert (
+                saved.response == "hey, is this Boba Drops? if so then ask in <#CBOBA>"
+            )
+            assert saved.question == "Where do leaders ask?"
+            assert saved.reason == "this is leaders not boba"
+            assert saved.rejected_by == "U_HELPER"
+            assert saved.removed_at is None
+            assert saved.model == "unknown (recovered event suggestion)"
+
+        responses.chat_delete.side_effect = delete
+        await wrong("?wrong this is leaders not boba")
+        saved = await AiResponse.objects().first()
+        assert saved is not None and saved.removed_at is not None
+        assert await AiResponse.count() == 1
+
+    asyncio.run(scenario())
+
+
+def event_reply(**overrides):
+    return {
+        "ts": "2.0",
+        "thread_ts": "1.0",
+        "user": "U_BOT",
+        "bot_id": "B_BOT",
+        "text": "hey, is this Boba Drops? if so then ask in <#CBOBA>",
+        "blocks": [{"type": "rich_text", "elements": []}],
+        **overrides,
+    }
+
+
+@pytest.mark.parametrize("failure", ["save", "delete"])
+def test_recovery_failures_are_safe_to_retry(responses, monkeypatch, failure):
+    async def scenario():
+        await BotMessage(ts="2.0", channel_id="C_HELP", ticket=1).save()
+        responses.conversations_replies.return_value = {"messages": [event_reply()]}
+        with monkeypatch.context() as patch:
+            if failure == "save":
+                patch.setattr(
+                    AiResponse,
+                    "save",
+                    AsyncMock(side_effect=RuntimeError("database down")),
+                )
+                with pytest.raises(RuntimeError):
+                    await wrong("?wrong Incorrect redirect")
+                responses.chat_delete.assert_not_awaited()
+            else:
+                responses.chat_delete.side_effect = SlackApiError(
+                    "denied", {"error": "cant_delete_message"}
+                )
+                with pytest.raises(SlackApiError):
+                    await wrong("?wrong Incorrect redirect")
+                saved = await AiResponse.objects().first()
+                assert saved is not None and saved.reason == "Incorrect redirect"
+                assert saved.removed_at is None
+                responses.chat_delete.side_effect = None
+        await wrong("?wrong Incorrect redirect")
+        saved = await AiResponse.objects().first()
+        assert saved is not None and saved.removed_at is not None
+        assert await AiResponse.count() == 1
+        responses.chat_delete.reset_mock()
+        await wrong()
+        assert [
+            call.kwargs["ts"] for call in responses.chat_delete.await_args_list
+        ] == ["9.0"]
+        assert await AiResponse.count() == 1
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    "overrides,tracked",
+    [
+        ({"user": "U_HELPER", "bot_id": None}, True),
+        ({"user": "U_OTHER_BOT", "bot_id": "B_OTHER"}, True),
+        ({"thread_ts": "other-thread"}, True),
+        ({"text": "Welcome to the help channel!"}, True),
+        (
+            {
+                "text": "hey, is this Boba Drops? if so then ask in <#CBOBA> and delete this too"
+            },
+            True,
+        ),
+        ({"metadata": {"event_type": "nephthys_macro_reply"}}, True),
+        ({}, False),
+    ],
+)
+def test_recovery_leaves_unrelated_messages_alone(responses, overrides, tracked):
+    async def scenario():
+        if tracked:
+            await BotMessage(ts="2.0", channel_id="C_HELP", ticket=1).save()
+        else:
+            await BotMessage(ts="2.0", channel_id="C_OTHER", ticket=1).save()
+            await BotMessage(ts="2.0", channel_id="C_HELP", ticket=2).save()
+        responses.conversations_replies.return_value = {
+            "messages": [event_reply(**overrides)]
+        }
+        await wrong()
+        assert await AiResponse.count() == 0
+        assert [
+            call.kwargs["ts"] for call in responses.chat_delete.await_args_list
+        ] == ["9.0"]
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("ai_model", [None, "jev-faq-model", "local-faq"])
+def test_automatic_suggestions_are_saved_but_regular_replies_are_not(
+    responses, ai_model
+):
+    async def scenario():
+        await reply_to_ticket(
+            Ticket(id=1, msg_ts="1.0", description="Where do leaders ask?"),
+            cast(AsyncWebClient, responses),
+            "hey, is this Boba Drops? if so then ask in <#CBOBA>",
+            ai_model=ai_model,
+        )
+        saved = await AiResponse.objects().first()
+        if ai_model is None:
+            assert saved is None
+        else:
+            assert saved is not None
+            assert saved.model == ai_model
+            assert saved.message_ts == "3.0"
+            assert saved.question == "Where do leaders ask?"
+            await wrong("?wrong this is leaders not boba")
+            saved = await AiResponse.objects().first()
+            assert saved is not None and saved.removed_at is not None
+            assert saved.reason == "this is leaders not boba"
+            responses.conversations_replies.assert_not_awaited()
 
     asyncio.run(scenario())
 

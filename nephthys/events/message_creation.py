@@ -428,6 +428,11 @@ async def handle_new_question(
                 text=suggestion,
                 # Turns "#channel" in a knowledge base answer into a link
                 link_names=bool(faq_match.entry and faq_match.entry.from_kb),
+                ai_model=(
+                    env.ai_faq_model
+                    if await get_decision_backend() == "jev"
+                    else "local-faq"
+                ),
             )
             await Ticket.update({Ticket.ai_reply_at: datetime.now(UTC)}).where(
                 (Ticket.msg_ts == ticket.msg_ts) & Ticket.ai_reply_at.is_null()
