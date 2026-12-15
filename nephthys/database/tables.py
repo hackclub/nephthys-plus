@@ -188,6 +188,24 @@ class Feedback(Table, tablename="Feedback"):
     created_at = Timestamptz(default=TimestamptzNow(), db_column_name="createdAt")
 
 
+class AiResponse(Table, tablename="ai_response"):
+    """AI answers and helper feedback, retained even after a ticket is deleted."""
+
+    id = Serial(primary_key=True, unique=True)
+    channel_id = Text()
+    message_ts = Text()
+    thread_ts = Text()
+    program = Text()
+    question = Text()
+    response = Text()
+    model = Text()
+    rejected_by = Text(null=True, default=None)
+    reason = Text(null=True, default=None)
+    rejected_at = Timestamptz(null=True, default=None)
+    removed_at = Timestamptz(null=True, default=None)
+    created_at = Timestamptz(default=TimestamptzNow())
+
+
 class Macro(Table, tablename="Macro"):
     id = Serial(primary_key=True, unique=True)
     name = Text()
