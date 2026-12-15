@@ -8,6 +8,7 @@ from blockkit.core import MessageBlock
 from slack_sdk.errors import SlackApiError
 from slack_sdk.web.async_client import AsyncWebClient
 
+from nephthys.database.tables import AiResponse
 from nephthys.database.tables import BotMessage
 from nephthys.database.tables import Ticket
 from nephthys.utils.env import env
@@ -70,6 +71,7 @@ async def reply_to_ticket(
     icon_url: str | None = None,
     metadata: dict | None = None,
     link_names: bool = False,
+    ai_model: str | None = None,
 ) -> None:
     """Sends a user-facing message in the help thread and records it in the database"""
     channel = env.slack_help_channel
@@ -98,6 +100,16 @@ async def reply_to_ticket(
         raise ThreadGoneError()
     bot_msg = BotMessage(ts=msg_ts, channel_id=channel, ticket=ticket.id)
     await bot_msg.save()
+    if ai_model is not None:
+        await AiResponse(
+            channel_id=channel,
+            message_ts=msg_ts,
+            thread_ts=thread_ts,
+            program=env.program,
+            question=ticket.description,
+            response=text,
+            model=ai_model,
+        ).save()
 
 
 async def delete_bot_replies(ticket_ref: int):
