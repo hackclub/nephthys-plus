@@ -22,6 +22,7 @@ from nephthys.macros.threadrip import ThreadRip
 from nephthys.macros.trigger_daily_stats import DailyStats
 from nephthys.macros.types import Macro
 from nephthys.macros.types import ReplyMacro
+from nephthys.macros.wrong import Wrong
 from nephthys.utils import prometheus
 from nephthys.utils.env import env
 
@@ -41,6 +42,7 @@ macro_list: list[type[Macro]] = [
     TeamTag,
     Hackatime,
     Stale,
+    Wrong,
 ]
 
 macros = [macro() for macro in macro_list]

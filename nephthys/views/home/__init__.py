@@ -10,6 +10,7 @@ class AppHomeView(Enum):
     TAGS = "tags", "Tags"
     MY_STATS = "my-stats", "My Stats"
     MACROS = "macros", "Macros"
+    AI_FEEDBACK = "ai-feedback", "AI Feedback"
     DECISIONS = "decisions", "Decisions"
     KNOWLEDGE = "knowledge", "Knowledge"
     PREFERENCES = "preferences", "Preferences"

@@ -45,11 +45,16 @@ Sometimes it’s nice to be able to do things quickly... Here’s where macros c
 - `?stale` - close a stale ticket with a polite message
 - `?tag <tag_name>` - add a team tag to the ticket
 - `?thread` - remove the reaction and all Nephthys replies to unclutter duplicates
+- `?wrong [reason]` - helpers can remove the latest saved AI answer in a ticket thread, optionally explaining what was wrong. Works on open and closed tickets without changing their status. Run again to remove an earlier answer.
 - `?shipwrights` - redirect to #ask-the-shipwrights
 - `?hackatime` - redirect to #hackatime-help
 - more to come?? feel free to PR your own into hackclub/nephthys-plus or tell me what you want
 
 Program-specific macros can be added from the App Home (see below) without touching code.
+
+AI answers generated after the AI response migration are saved in `ai_response` before they are posted. `?wrong` records the helper, optional reason, and rejection and removal times alongside the original question, answer, model, program, and Slack message identifiers. These records survive ticket deletion for future feedback review; they are not automatically used for training. Older, untracked answers and other bot replies are left alone. If Slack deletion fails, the feedback stays saved and the macro can be retried.
+
+Helpers and admins can review that feedback from the **AI Feedback** tab on the bot's App Home — no database access needed. It lists reported answers (newest first, with a switch to browse every saved answer), showing the helper's reason, the model and program, and the question; each entry can be opened in Slack or expanded into a modal with the full question and answer.
 
 #### Custom Program Macros
 

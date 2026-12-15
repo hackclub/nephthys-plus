@@ -6,9 +6,11 @@ from slack_sdk.models.messages.chunk import MarkdownTextChunk
 from slack_sdk.models.messages.chunk import TaskUpdateChunk
 from slack_sdk.web.async_client import AsyncWebClient
 
+from nephthys.database.tables import AiResponse
 from nephthys.database.tables import Ticket
 from nephthys.utils import ai_help
 from nephthys.utils.ai import ai_available
+from nephthys.utils.env import env
 
 DISCLAIMER = (
     "_DISCLAIMER: this is a beta feature. this is an llm and may make mistakes. "
@@ -79,6 +81,19 @@ async def ask_ai(
     )
     try:
         text = await ai_help.answer(channel, thread_ts)
+        # The initial task chunk starts the stream and supplies its message ts.
+        # Save before publishing the answer so helpers never delete its only copy.
+        if not stream.ts:
+            raise ValueError("AI stream has no message timestamp")
+        await AiResponse(
+            channel_id=channel,
+            message_ts=stream.ts,
+            thread_ts=thread_ts,
+            program=env.program,
+            question=ticket.description,
+            response=f"{DISCLAIMER}\n\n{text}",
+            model=env.ai_help_model,
+        ).save()
     except Exception:
         _running.discard(thread_ts)
         logging.exception(f"AI help failed for thread_ts={thread_ts}")
