@@ -45,6 +45,14 @@ if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
     exit 1
   fi
   piccolo migrations forwards nephthys --trace
+  # Sharp without KB_URL runs the knowledge base inside the bot
+  # (the same spellings of "on" the bot accepts for SHARP)
+  sharp=$(printf '%s' "${SHARP:-}" | tr '[:upper:]' '[:lower:]' | tr -d ' ')
+  case "$sharp" in 1|true|t|yes|y|on) sharp=on ;; esac
+  if [ "$sharp" = "on" ] && [ -z "${KB_URL:-}" ]; then
+    echo "[entrypoint/INFO] Running knowledge base migrations"
+    PICCOLO_CONF=knowledge.piccolo_conf piccolo migrations forwards knowledge --trace
+  fi
 else
   echo "[entrypoint/WARN] NOT running migrations"
 fi

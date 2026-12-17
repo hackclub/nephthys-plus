@@ -4,6 +4,7 @@
 import asyncio
 import logging
 import threading
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -17,6 +18,14 @@ ANSWER_CHARS = 600
 _lock = threading.Lock()
 _model: Any = None
 _failed = False
+# A host app that runs the knowledge base in-process can hand over its own copy
+# of the model, so the same ~500 MB isn't loaded twice
+_loader: Callable[[], Any] | None = None
+
+
+def share_loader(loader: Callable[[], Any]) -> None:
+    global _loader
+    _loader = loader
 
 
 def _load() -> Any:
@@ -26,11 +35,14 @@ def _load() -> Any:
     with _lock:
         if _model is None and not _failed:
             try:
-                from fastembed import TextEmbedding  # pyright: ignore[reportMissingImports]
+                if _loader:
+                    _model = _loader()
+                else:
+                    from fastembed import TextEmbedding  # pyright: ignore[reportMissingImports]
 
-                _model = TextEmbedding(
-                    config.EMBED_MODEL, cache_dir=config.EMBED_CACHE, threads=1
-                )
+                    _model = TextEmbedding(
+                        config.EMBED_MODEL, cache_dir=config.EMBED_CACHE, threads=1
+                    )
                 logging.info(f"Loaded embedding model {config.EMBED_MODEL}")
             except Exception:
                 logging.error(

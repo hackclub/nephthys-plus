@@ -199,8 +199,14 @@ class Environment:
         self.port = int(os.environ.get("PORT", 3000))
 
         # The knowledge base service (knowledge/). With SHARP on, both must be set
-        # for the Knowledge tab, the BTS review messages and the message shortcut.
+        # (KB_URL is filled in below when it runs embedded) for the Knowledge
+        # tab, the BTS review messages and the message shortcut.
         self.kb_url = (os.environ.get("KB_URL") or "").rstrip("/") or None
+        # Sharp without KB_URL runs the knowledge base inside this app: served
+        # at /knowledge for other clients, called in-process by Nephthys
+        self.kb_embedded = self.sharp and not self.kb_url
+        if self.kb_embedded:
+            self.kb_url = "http://knowledge"
         self.kb_api_key = os.environ.get("KB_API_KEY") or None
         # The space new proposals go to by default, e.g. summer-of-making
         self.kb_space = os.environ.get("KB_SPACE") or None

@@ -103,6 +103,12 @@ lobby_submount = (
     else Route(path="/lobby", endpoint=lobby_fallback, methods=["GET"])
 )
 
+kb_mount = []
+if env.kb_embedded:
+    from knowledge.api import app as kb_app
+
+    kb_mount = [Mount("/knowledge", app=kb_app)]
+
 app = Starlette(
     debug=True if env.environment != "production" else False,
     exception_handlers={InvalidAPIKeyError: invalid_api_key},
@@ -122,6 +128,7 @@ app = Starlette(
         Route(path="/slack/oauth/callback", endpoint=slack_oauth_callback),
         Mount("/public", app=StaticFiles(directory=STATIC_DIR), name="static"),
         lobby_submount,
+        *kb_mount,
     ],
     lifespan=main,
 )

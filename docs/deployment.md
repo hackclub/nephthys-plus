@@ -69,7 +69,22 @@ All of these are template parameters, and map to the environment variables in [c
 
 ## Optional upgrade: Nephthys Sharp
 
-Nephthys Sharp adds the [knowledge base](knowledge.md) to Nephthys Plus. Run the knowledge base service first (see its docs), then add `SHARP=true`, `KB_URL`, `KB_API_KEY` and `KB_SPACE` as environment variables on the deployed app and redeploy. The Orchard template doesn't need changing.
+Nephthys Sharp adds the [knowledge base](knowledge.md) to Nephthys Plus. It runs inside the same app, so the Orchard template doesn't need changing:
+
+1. Add `SHARP=true` as an environment variable on the app and redeploy. The app runs the knowledge base migrations on start (in the same database, tables prefixed `kb_`) and serves the knowledge base at `https://your-domain/knowledge`
+2. In a shell on the app, create a space and a client for the bot, and make yourself an admin:
+
+   ```sh
+   knowledge space create my-program "My Program"
+   knowledge client create nephthys   # prints the API key once
+   knowledge grant nephthys my-program read,ingest
+   knowledge client act-as nephthys slack
+   knowledge person admin slack:<your Slack ID>
+   ```
+
+3. Add `KB_API_KEY` (the key from step 2) and `KB_SPACE=my-program`, and redeploy
+
+Leave `KB_URL` unset. Set it only if you run the knowledge base as its own service instead (the image with `SERVICE=knowledge`, see [its docs](knowledge.md#running-it)), for example so other bots keep it when Nephthys restarts. It shares the embedding model the local classifiers already load, so the model isn't held in memory twice. Keep an eye on memory after turning it on.
 
 ## Updating
 

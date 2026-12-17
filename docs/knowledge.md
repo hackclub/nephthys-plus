@@ -3,8 +3,8 @@
 Part of Nephthys Sharp, the optional upgrade to Nephthys Plus (`SHARP=true`).
 
 A support knowledge base that any bot can read from and write to over HTTP. It
-lives in this repo (`knowledge/`) but runs as its own service with its own
-tables, and knows nothing about Slack or Nephthys: Nephthys is just one client.
+lives in this repo (`knowledge/`) and runs inside Nephthys or as its own
+service, with its own tables, and knows nothing about Slack or Nephthys: Nephthys is just one client.
 
 ## Concepts
 
@@ -102,6 +102,12 @@ uv run --extra local-classifier knowledge serve
 
 In Docker, run the image with `SERVICE=knowledge`. The entrypoint runs the
 knowledge base migrations and starts it on port 3000.
+
+Or skip the separate service: with `SHARP=true` and no `KB_URL`, Nephthys runs
+the knowledge base inside itself. It's served at `/knowledge` on Nephthys's
+domain (point the dashboard's `KB_URL` there), Nephthys calls it in-process,
+and the entrypoint runs its migrations. If the knowledge base fails to start,
+so does the bot.
 
 ### The web dashboard
 

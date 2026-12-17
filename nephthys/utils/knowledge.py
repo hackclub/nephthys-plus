@@ -24,6 +24,9 @@ WEBHOOK_EVENTS = [
     "proposal.withdrawn",
 ]
 TIMEOUT_SECONDS = 10
+# A source sync embeds every entry it hasn't seen before. The first sync of a
+# big FAQ on a cold pod (model still loading, no CPU request) takes minutes
+SYNC_TIMEOUT_SECONDS = 300
 
 _http: httpx.AsyncClient | None = None
 
@@ -43,7 +46,16 @@ def enabled() -> bool:
 def _client() -> httpx.AsyncClient:
     global _http
     if _http is None:
-        _http = httpx.AsyncClient(base_url=env.kb_url or "", timeout=TIMEOUT_SECONDS)
+        transport = None
+        if env.kb_embedded:
+            # Straight into the app, no socket: Nephthys calls the knowledge
+            # base during startup, before uvicorn is listening
+            from knowledge.api import app as kb_app
+
+            transport = httpx.ASGITransport(app=kb_app)
+        _http = httpx.AsyncClient(
+            base_url=env.kb_url or "", timeout=TIMEOUT_SECONDS, transport=transport
+        )
     return _http
 
 
@@ -54,6 +66,7 @@ async def request(
     slack_id: str | None = None,
     json: Any = None,
     params: dict[str, Any] | None = None,
+    timeout: float = TIMEOUT_SECONDS,
 ) -> Any:
     """Calls the knowledge base, acting for slack_id if given. Raises KBError
     with the API's error code on anything but success."""
@@ -66,7 +79,7 @@ async def request(
         headers["KB-Acting-As"] = f"slack:{slack_id}"
     try:
         res = await _client().request(
-            method, path, headers=headers, json=json, params=params
+            method, path, headers=headers, json=json, params=params, timeout=timeout
         )
     except httpx.HTTPError as e:
         logging.error(f"Knowledge base request failed: {method} {path}: {e!r}")
@@ -211,7 +224,12 @@ async def ingest_space() -> str | None:
 
 
 async def sync_source(space: str, ref: str, body: dict[str, Any]) -> dict:
-    return await request("PUT", f"/v1/spaces/{space}/sources/{ref}", json=body)
+    return await request(
+        "PUT",
+        f"/v1/spaces/{space}/sources/{ref}",
+        json=body,
+        timeout=SYNC_TIMEOUT_SECONDS,
+    )
 
 
 # --- webhook ----------------------------------------------------------------

@@ -70,9 +70,9 @@ Because the anchor is so visible, changing it goes through a helper approval gat
 
 Part of the optional Nephthys Sharp upgrade.
 
-`knowledge/` is a separate service in this repo: a knowledge base of questions and answers, built from FAQ documents and entries organisers write, that any bot can search and update over an HTTP API with its own scoped API keys. See [docs/knowledge.md](docs/knowledge.md).
+`knowledge/` is a service in this repo, run inside Nephthys or on its own: a knowledge base of questions and answers, built from FAQ documents and entries organisers write, that any bot can search and update over an HTTP API with its own scoped API keys. See [docs/knowledge.md](docs/knowledge.md).
 
-Nephthys is one of its clients. It is off unless `SHARP=true`; without that the bot behaves like Nephthys Plus. With `SHARP=true`, `KB_URL`, `KB_API_KEY` and `KB_SPACE` set:
+Nephthys is one of its clients. It is off unless `SHARP=true`; without that the bot behaves like Nephthys Plus. With `SHARP=true` and `KB_API_KEY` set (leave `KB_URL` unset to run the knowledge base inside the bot; `KB_SPACE` is optional, without it Nephthys uses the first space it can):
 
 - **BTS channel**: every proposal is posted with Approve, Edit and approve, and Reject buttons. Only admins of that space can use them; the message updates with the outcome, and the proposer gets a DM.
 - **App Home → Knowledge**: search, propose an entry, your pending proposals (with Withdraw), the review queue for admins, and Manage access for admins to make people helpers or admins.
@@ -194,13 +194,9 @@ The knowledge base is part of the optional Nephthys Sharp upgrade. To run it nex
    uv run knowledge person admin slack:<your Slack ID>
    ```
 
-3. Start it (port 3100 by default):
+3. Set `SHARP=true`, `KB_API_KEY` (the key from step 2) and `KB_SPACE=dev` in `.env` and restart Nephthys. It runs the knowledge base inside itself, at `http://localhost:3000/knowledge`.
 
-   ```sh
-   uv run --extra local-classifier knowledge serve
-   ```
-
-4. Set `SHARP=true`, `KB_URL=http://localhost:3100`, `KB_API_KEY` (the key from step 2) and `KB_SPACE=dev` in `.env` and restart Nephthys.
+   To run it as its own service instead, start it with `uv run --extra local-classifier knowledge serve` (port 3100) and also set `KB_URL=http://localhost:3100`.
 
 The web dashboard needs its own client (`knowledge client create dashboard` and `knowledge client act-as dashboard slack`) and a Hack Club Auth app. [Fetch the private submodule](docs/knowledge.md#getting-the-dashboard), then start it with `uv run python -m dashboard` (port 3200); `DASHBOARD_DEV_LOGIN=true` lets you sign in as any Slack ID locally. All its settings are in [docs/knowledge.md](docs/knowledge.md#the-web-dashboard).
 
