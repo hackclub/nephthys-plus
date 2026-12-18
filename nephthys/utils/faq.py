@@ -239,9 +239,10 @@ async def refresh_faq_entries() -> None:
 
 def faq_link_label(entry: FaqEntry) -> str:
     """The question, escaped for use inside a Slack <url|label> link."""
-    return (
-        entry.question.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    )
+    # A link label can't hold another link
+    question = re.sub(r"<#\w+(\|[^>]*)?>", "#channel", entry.question)
+    question = re.sub(r"<(@\w+|!subteam\^\w+)(\|[^>]*)?>", "someone", question)
+    return question.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
 def faq_section_url(entry: FaqEntry) -> str | None:
@@ -253,7 +254,7 @@ def faq_section_url(entry: FaqEntry) -> str | None:
 
 
 # An @ that Slack could read as a mention, but not one in an email or a URL
-_MENTION_AT = re.compile(r"(?<![\w.+\-/=])@(?=\w)")
+_MENTION_AT = re.compile(r"(?<![\w.+\-/=<])@(?=\w)")
 
 
 def defuse_mentions(text: str) -> str:

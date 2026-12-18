@@ -32,6 +32,7 @@ ERRORS = {
     "unreachable": "The knowledge base isn't responding right now. Try again in a bit.",
     "not_configured": "The knowledge base isn't set up for this bot.",
     "space_not_found": "You don't have access to that space.",
+    "invalid_body": "Something is too long. Keep the question under 1000 characters.",
 }
 
 

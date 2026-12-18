@@ -1,12 +1,15 @@
 # Block Kit for the knowledge base: proposal messages, modals, search results.
-# No Nephthys imports, so it's easy to test.
+# Nothing here needs the environment, so it's easy to test.
 #
 # Everything that came from the knowledge base is user-written text, so it's
-# escaped before it goes into mrkdwn: a proposal containing <!channel> must not
-# ping the BTS channel.
+# escaped before it goes into mrkdwn: channel, people, group and web links are
+# kept, but a proposal containing <!channel> must not ping the channel.
 import json
 import re
 from typing import Any
+
+from nephthys.utils.rich_text import mrkdwn_to_rich_text
+from nephthys.utils.rich_text import rich_text_to_mrkdwn
 
 SECTION_LIMIT = 2900
 PREVIEW = 500
@@ -23,8 +26,28 @@ STATUS_LINES = {
 }
 
 
+_KEPT = re.compile(
+    r"(<(?:#[CG]\w+(?:\|[^<>]*)?|@[UW]\w+|!subteam\^\w+(?:\|[^<>]*)?"
+    r"|https?://[^<>\s|]+(?:\|[^<>\n]*)?)>)"
+)
+
+
+def _escape(text: str) -> str:
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def esc(text: str | None) -> str:
-    return (text or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    parts = _KEPT.split(text or "")
+    return "".join(part if i % 2 else _escape(part) for i, part in enumerate(parts))
+
+
+def rich_value(value: dict | None) -> str | None:
+    """A rich text input as the knowledge base stores it: plain text, with
+    Slack's tokens for channels and people."""
+    text = re.sub(r"<!(channel|here|everyone)>", r"@\1", rich_text_to_mrkdwn(value))
+    for entity, char in (("&lt;", "<"), ("&gt;", ">"), ("&amp;", "&")):
+        text = text.replace(entity, char)
+    return text or None
 
 
 def clip(text: str | None, limit: int) -> str:
@@ -107,7 +130,7 @@ def proposal_summary(proposal: dict[str, Any]) -> str:
     subject = proposal.get("question") or (proposal.get("current") or {}).get(
         "question"
     )
-    return f"Knowledge base proposal to {kind}: {clip(subject or '', 150)}"
+    return f"Knowledge base proposal to {kind}: {esc(clip(subject or '', 150))}"
 
 
 def proposal_blocks(
@@ -245,14 +268,21 @@ def _text_input(
     max_length: int = 3000,
     hint: str | None = None,
 ) -> dict:
-    element: dict[str, Any] = {
-        "type": "plain_text_input",
-        "action_id": block_id,
-        "multiline": multiline,
-        "max_length": max_length,
-    }
-    if initial:
-        element["initial_value"] = clip(initial, max_length)
+    element: dict[str, Any]
+    if block_id in ("question", "answer", "note"):
+        # Rich text, so "#channel" and "@person" can be picked while typing
+        element = {"type": "rich_text_input", "action_id": block_id}
+        if initial:
+            element["initial_value"] = mrkdwn_to_rich_text(initial)
+    else:
+        element = {
+            "type": "plain_text_input",
+            "action_id": block_id,
+            "multiline": multiline,
+            "max_length": max_length,
+        }
+        if initial:
+            element["initial_value"] = clip(initial, max_length)
     block: dict[str, Any] = {
         "type": "input",
         "block_id": block_id,
@@ -533,6 +563,8 @@ def members_modal(spaces: list[str], default_space: str | None) -> dict:
 def form_value(values: dict[str, Any], block_id: str) -> Any:
     """The value of an input in a submitted view, whatever kind it is."""
     element = (values.get(block_id) or {}).get(block_id) or {}
+    if "rich_text_value" in element:
+        return rich_value(element["rich_text_value"])
     if "selected_option" in element:
         option = element["selected_option"]
         return option["value"] if option else None

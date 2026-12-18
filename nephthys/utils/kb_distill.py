@@ -243,7 +243,9 @@ async def read_thread(ticket: Ticket) -> str | None:
             names[author] = f"{role(author)} {len(names) + 1}"
     names[poster] = "poster"
 
-    parts = [f"Question (title: {ticket.title or 'none'}):\n{clip(ticket.description)}"]
+    parts = [
+        f"Question (title: {ticket.title or 'none'}):\n{clip(_mentions(ticket.description, names))}"
+    ]
     for author, text in lines:
         parts.append(f"[{names[author]}]: {clip(_mentions(text, names))}")
     body = "\n\n".join(parts)
@@ -251,7 +253,11 @@ async def read_thread(ticket: Ticket) -> str | None:
 
 
 def _mentions(text: str, names: dict[str, str]) -> str:
-    """<@U123> becomes the person's role, so names never reach the answer."""
+    """<@U123> becomes the person's role, so names never reach the answer, and
+    group pings are dropped."""
+    text = re.sub(
+        r"<!(subteam\^\w+|channel|here|everyone)(\|[^>]*)?>", "(a group)", text
+    )
     return re.sub(
         r"<@([A-Z0-9]+)(\|[^>]*)?>",
         lambda m: f"({names.get(m.group(1), 'someone')})",
@@ -328,7 +334,8 @@ async def propose(ticket: Ticket, question: str, answer: str) -> str:
                 "answer": answer,
                 "origin": "conversation",
                 "reference": link["permalink"],
-                "note": f"From a resolved ticket: {ticket.title or clip(ticket.description)[:200]}",
+                "note": "From a resolved ticket: "
+                + _mentions(ticket.title or clip(ticket.description)[:200], {}),
             },
         )
     except kb.KBError as e:

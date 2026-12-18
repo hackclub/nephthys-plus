@@ -5,6 +5,7 @@ _STYLES = (("code", "`"), ("bold", "*"), ("italic", "_"), ("strike", "~"))
 _TOKEN = re.compile(
     r"<#(?P<channel>C\w+)(?:\|[^>]*)?>"
     r"|<@(?P<user>[UW]\w+)(?:\|[^>]*)?>"
+    r"|<!subteam\^(?P<usergroup>\w+)(?:\|[^>]*)?>"
     r"|<(?P<url>(?:https?|mailto):[^|>]+)(?:\|(?P<label>[^>]*))?>"
 )
 
@@ -91,6 +92,8 @@ def mrkdwn_to_rich_text(text: str) -> dict:
             elements.append({"type": "channel", "channel_id": match["channel"]})
         elif match["user"]:
             elements.append({"type": "user", "user_id": match["user"]})
+        elif match["usergroup"]:
+            elements.append({"type": "usergroup", "usergroup_id": match["usergroup"]})
         else:
             link = {"type": "link", "url": match["url"]}
             if match["label"]:

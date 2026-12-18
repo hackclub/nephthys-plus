@@ -51,7 +51,7 @@ def _text(blocks: list[dict]) -> str:
 def test_user_text_is_escaped():
     text = _text(views.proposal_blocks(PROPOSAL, review_buttons=True))
     assert "<!channel>" not in text
-    assert "<@U999>" not in text
+    assert "<@U999>" in text
     assert "&lt;!channel&gt;" in text
     # The proposer is a real mention, built from their identity
     assert "<@U0123>" in text
@@ -135,3 +135,37 @@ def test_propose_modal_carries_kind_and_entry():
     }
     assert not [b for b in modal["blocks"] if b.get("block_id") == "answer"]
     assert len(modal["title"]["text"]) <= 24
+
+
+def test_channels_and_people_render_but_channel_wide_pings_do_not():
+    text = "ask <@U1> in <#C1> <!subteam^S1> <!channel> <b>"
+    assert views.esc(text) == (
+        "ask <@U1> in <#C1> <!subteam^S1> &lt;!channel&gt; &lt;b&gt;"
+    )
+
+
+def test_rich_text_fields_keep_mentions():
+    elements = [
+        {"type": "text", "text": "a < b & see "},
+        {"type": "channel", "channel_id": "C1"},
+        {"type": "text", "text": " "},
+        {"type": "user", "user_id": "U1"},
+        {"type": "text", "text": " "},
+        {"type": "broadcast", "range": "here"},
+        {"type": "text", "text": " "},
+        {"type": "link", "url": "https://x.test/?a=1&copy=2"},
+    ]
+    value = {
+        "type": "rich_text",
+        "elements": [{"type": "rich_text_section", "elements": elements}],
+    }
+    state = {"answer": {"answer": {"rich_text_value": value}}}
+    assert views.form_value(state, "answer") == (
+        "a < b & see <#C1> <@U1> @here <https://x.test/?a=1&copy=2>"
+    )
+    field = views.entry_fields(answer="in <#C1>")[1]["element"]
+    assert field["type"] == "rich_text_input"
+    assert field["initial_value"]["elements"][0]["elements"][1] == {
+        "type": "channel",
+        "channel_id": "C1",
+    }
