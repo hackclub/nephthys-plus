@@ -5,6 +5,7 @@ from hmac import compare_digest
 from starlette.requests import Request
 
 from nephthys.database.tables import APIKey
+from nephthys.database.tables import User
 
 
 class InvalidAPIKeyError(Exception):
@@ -38,6 +39,25 @@ async def find_api_key(api_key: str) -> APIKey | None:
     return key
 
 
+async def authenticate_user(req: Request) -> User | None:
+    """Returns the User that owns the request's API key, or None if none was sent.
+
+    Requests without an API key are served anonymously (returns None), and
+    requests with an invalid API key raise InvalidAPIKeyError.
+    """
+    api_key = extract_api_key(req)
+    if api_key is None:
+        return None
+    if not api_key:
+        logging.info(f"Rejected API request with invalid API key path={req.url.path}")
+        raise InvalidAPIKeyError()
+    key = await find_api_key(api_key)
+    if key is None:
+        logging.info(f"Rejected API request with invalid API key path={req.url.path}")
+        raise InvalidAPIKeyError()
+    return await User.objects().where(User.id == key.user).first()
+
+
 async def authenticate_request(req: Request) -> bool:
     """Checks a request's optional API key.
 
@@ -45,10 +65,4 @@ async def authenticate_request(req: Request) -> bool:
     descriptions). Requests without an API key are served anonymously, and
     requests with an invalid API key raise InvalidAPIKeyError.
     """
-    api_key = extract_api_key(req)
-    if api_key is None:
-        return False
-    if not api_key or await find_api_key(api_key) is None:
-        logging.info(f"Rejected API request with invalid API key path={req.url.path}")
-        raise InvalidAPIKeyError()
-    return True
+    return await authenticate_user(req) is not None

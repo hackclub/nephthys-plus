@@ -188,6 +188,23 @@ class Feedback(Table, tablename="Feedback"):
     created_at = Timestamptz(default=TimestamptzNow(), db_column_name="createdAt")
 
 
+class TicketNote(Table, tablename="ticket_note"):
+    """An internal helper note on a ticket, shown in dashboards and never in Slack."""
+
+    id = Serial(primary_key=True, unique=True)
+    ticket = ForeignKey(
+        references=Ticket,
+        db_column_name="ticketId",
+        on_delete=OnDelete.cascade,
+    )
+    author = ForeignKey(
+        references=User,
+        db_column_name="authorId",
+    )
+    text = Text()
+    created_at = Timestamptz(default=TimestamptzNow(), db_column_name="createdAt")
+
+
 class AiResponse(Table, tablename="ai_response"):
     """AI answers and helper feedback, retained even after a ticket is deleted."""
 
