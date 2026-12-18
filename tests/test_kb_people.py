@@ -28,10 +28,10 @@ def test_parse_identity_rejects(raw):
 
 def test_roles():
     assert HELPER_PERMISSIONS < ADMIN_PERMISSIONS
-    assert "review" not in HELPER_PERMISSIONS
-    assert {"propose", "read_internal"} <= HELPER_PERMISSIONS
+    assert {"propose", "read_internal", "review"} <= HELPER_PERMISSIONS
     helper = SpaceAccess(1, "som", None, HELPER_PERMISSIONS, "helper")
-    assert helper.can("propose") and not helper.can("write")
+    assert helper.can("review") and not helper.can("write")
+    assert not helper.can("manage")
 
 
 def test_signature_matches_documented_scheme():

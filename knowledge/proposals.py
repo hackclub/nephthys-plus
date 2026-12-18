@@ -1,7 +1,7 @@
-# Helpers propose changes; admins approve or reject them.
+# Helpers propose changes; helpers and admins approve or reject them.
 #
 # A proposal is one of: create an entry, update an entry, archive an entry.
-# Approving applies it (an admin may adjust the text first) in the same
+# Approving applies it (the reviewer may adjust the text first) in the same
 # transaction that marks it approved, so it can't be applied twice.
 from typing import Any
 
@@ -237,7 +237,7 @@ async def approve(
     overrides: dict[str, Any],
     note: str | None,
 ) -> int | None:
-    """Applies the proposal, with any fields the admin changed, and returns
+    """Applies the proposal, with any fields the reviewer changed, and returns
     the entry it created or changed."""
     if proposal["status"] != "pending":
         raise ApiError(409, "proposal_closed", "This proposal was already handled")
