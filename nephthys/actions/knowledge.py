@@ -370,7 +370,7 @@ async def propose_view(ack: AsyncAck, body: dict[str, Any], client: AsyncWebClie
         response_action="update",
         view=views.message_modal(
             "Sent for review",
-            f"Thanks! Proposal #{created['id']} is waiting for an admin of "
+            f"Thanks! Proposal ID {created['id']} is waiting for an admin of "
             f"`{views.esc(space)}`. You'll get a DM when it's reviewed.",
         ),
     )

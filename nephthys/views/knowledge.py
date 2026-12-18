@@ -160,10 +160,10 @@ def proposal_blocks(
     if proposal.get("url") and proposal.get("url") != current.get("url"):
         details.append(f"link: {esc(proposal['url'])}")
     if proposal.get("entry_id"):
-        details.append(f"entry #{proposal['entry_id']}")
+        details.append(f"entry ID {proposal['entry_id']}")
     if link := reference_link(proposal):
         details.append(link)
-    details.append(f"proposal #{proposal['id']}")
+    details.append(f"proposal ID {proposal['id']}")
     blocks.append(_context(" · ".join(details)))
     if proposal.get("note"):
         blocks.append(_section(f"*Note from the proposer*\n{quote(proposal['note'])}"))
@@ -319,7 +319,7 @@ def propose_modal(
     blocks: list[dict] = []
     if entry:
         metadata |= {"entry_id": entry["id"], "space": entry["space"]}
-        blocks.append(_context(f"Entry #{entry['id']} in `{esc(entry['space'])}`"))
+        blocks.append(_context(f"Entry ID {entry['id']} in `{esc(entry['space'])}`"))
     else:
         blocks.append(_space_select(spaces, default_space))
     if kind == "archive":
@@ -365,7 +365,7 @@ def edit_approve_modal(proposal: dict[str, Any]) -> dict:
 
     blocks = [
         _context(
-            f"Proposal #{proposal['id']} from {person_ref(proposal.get('proposed_by'))} "
+            f"Proposal ID {proposal['id']} from {person_ref(proposal.get('proposed_by'))} "
             f"in `{esc(proposal['space'])}`. Your changes are saved when you approve."
         ),
         *entry_fields(
