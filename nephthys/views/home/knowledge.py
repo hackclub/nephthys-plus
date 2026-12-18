@@ -125,7 +125,7 @@ async def get_knowledge_view(slack_id: str, user: User | None) -> dict:
             if len(pending) > MAX_PER_SPACE:
                 blocks.append(
                     _section(
-                        f"…and more in `{space}`. Handle these first, or see the approval channel."
+                        f"…and more in `{space}`. Handle these first to see the rest."
                     )
                 )
         if not found:
@@ -139,7 +139,7 @@ async def get_knowledge_view(slack_id: str, user: User | None) -> dict:
             )
         except KBError:
             continue
-    # Admins already see their own in the review list
+    # Reviewers already see their own in the review list
     mine = [p for p in mine if p["space"] not in reviewable]
     if mine:
         blocks.append({"type": "divider"})

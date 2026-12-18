@@ -105,6 +105,10 @@ async def show_proposal(proposal: dict[str, Any]) -> None:
             channel=existing.channel_id, ts=existing.ts, text=text, blocks=blocks
         )
         return
+    # Only pending proposals get a message: one that was never posted (like a
+    # backfill's) gets none when it's handled either
+    if proposal["status"] != "pending" or kb_distill.is_backfill(proposal):
+        return
     res = await client.chat_postMessage(
         channel=env.slack_kb_channel, text=text, blocks=blocks, unfurl_links=False
     )
@@ -372,7 +376,7 @@ async def propose_view(ack: AsyncAck, body: dict[str, Any], client: AsyncWebClie
         response_action="update",
         view=views.message_modal(
             "Sent for review",
-            f"Thanks! Proposal ID {created['id']} is waiting for an admin of "
+            f"Thanks! Proposal ID {created['id']} is waiting for review in "
             f"`{views.esc(space)}`. You'll get a DM when it's reviewed.",
         ),
     )

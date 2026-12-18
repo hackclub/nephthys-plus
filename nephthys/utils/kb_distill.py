@@ -3,10 +3,13 @@
 # When a ticket is resolved, the thread goes to the AI, which decides whether
 # it holds an answer worth keeping and, if so, writes it up as a general
 # question and answer. That becomes a proposal from Nephthys itself (the
-# knowledge base's ingest grant), so admins review it in the BTS channel like
-# any other. The thread's link is the proposal's reference, so a ticket that is
-# reopened and resolved again isn't proposed twice, and the knowledge base
-# turns away anything that repeats an entry or a pending proposal.
+# knowledge base's ingest grant), which helpers review in the approval channel
+# like any other. A backfill's proposals aren't posted there one by one, since a
+# big run would flood it: they wait in the Knowledge tab's review queue, and
+# whoever started it gets a DM at the end. The thread's link is the proposal's
+# reference, so a ticket that is reopened and resolved again isn't proposed
+# twice, and the knowledge base turns away anything that repeats an entry or a
+# pending proposal.
 import asyncio
 import json
 import logging
@@ -97,6 +100,18 @@ async def _run(ticket_id: int) -> None:
 
 
 _backfilling = False
+# Starts the note of every proposal a backfill makes, which is how the
+# approval channel knows to leave it out
+BACKFILL_NOTE = "From a past ticket: "
+
+
+def is_backfill(proposal: dict[str, Any]) -> bool:
+    """Whether Nephthys proposed it during a backfill."""
+    return (
+        not proposal.get("proposed_by")
+        and proposal.get("origin") == "conversation"
+        and (proposal.get("note") or "").startswith(BACKFILL_NOTE)
+    )
 
 
 def start_backfill(user_id: str, limit: int | None) -> bool:
@@ -113,7 +128,7 @@ def start_backfill(user_id: str, limit: int | None) -> bool:
 
 async def backfill(user_id: str, limit: int | None) -> None:
     """Distills the most recent resolved tickets (all with no limit), then DMs
-    whoever asked."""
+    whoever asked. Its proposals wait in the review queue."""
     global _backfilling
     checked = proposed = failed = 0
     stopped = ""
@@ -141,14 +156,15 @@ async def backfill(user_id: str, limit: int | None) -> None:
     await env.slack_client.chat_postMessage(
         channel=user_id,
         text=f"Knowledge base backfill finished: {checked} tickets checked, "
-        f"{proposed} proposed, {failed} failed.{stopped}",
+        f"{proposed} proposed, {failed} failed.{stopped} "
+        "The proposals are waiting for review in the Knowledge tab.",
     )
 
 
 async def _backfill_one(ticket_id: int) -> str:
     for _ in range(3):
         try:
-            return await distill(ticket_id)
+            return await distill(ticket_id, backfill=True)
         except SlackApiError as e:
             if e.response.get("error") != "ratelimited":
                 break
@@ -159,7 +175,7 @@ async def _backfill_one(ticket_id: int) -> str:
     return "failed"
 
 
-async def distill(ticket_id: int) -> str:
+async def distill(ticket_id: int, backfill: bool = False) -> str:
     """Proposes what the ticket's thread taught, if anything. Returns what
     happened, for logs and tests."""
     from nephthys.actions.resolve import is_junk_post
@@ -186,7 +202,7 @@ async def distill(ticket_id: int) -> str:
     answer = clean(result.get("answer"), MAX_ANSWER_CHARS)
     if not question or not answer:
         return "ai failed"
-    return await propose(ticket, question, answer)
+    return await propose(ticket, question, answer, backfill)
 
 
 def clean(value: Any, limit: int) -> str | None:
@@ -314,7 +330,9 @@ def parse_json(content: str | None) -> dict[str, Any] | None:
     return value if isinstance(value, dict) else None
 
 
-async def propose(ticket: Ticket, question: str, answer: str) -> str:
+async def propose(
+    ticket: Ticket, question: str, answer: str, backfill: bool = False
+) -> str:
     try:
         space = await kb.ingest_space()
         if not space:
@@ -334,7 +352,7 @@ async def propose(ticket: Ticket, question: str, answer: str) -> str:
                 "answer": answer,
                 "origin": "conversation",
                 "reference": link["permalink"],
-                "note": "From a resolved ticket: "
+                "note": (BACKFILL_NOTE if backfill else "From a resolved ticket: ")
                 + _mentions(ticket.title or clip(ticket.description)[:200], {}),
             },
         )

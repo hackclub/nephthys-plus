@@ -149,7 +149,7 @@ class Membership(Table, tablename="kb_membership", db=DB):
 
 
 class Proposal(Table, tablename="kb_proposal", db=DB):
-    """A change a helper asked for, waiting for an admin."""
+    """A change someone asked for, waiting for review."""
 
     id = Serial(primary_key=True)
     space_id = Integer()

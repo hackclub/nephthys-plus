@@ -2,7 +2,11 @@ import asyncio
 import json
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import AsyncMock
 
+from piccolo.engine.sqlite import SQLiteEngine
+
+from nephthys.database.tables import KbProposalMessage
 from nephthys.utils import kb_distill
 from nephthys.utils.kb_distill import _mentions
 from nephthys.utils.kb_distill import parse_json
@@ -100,8 +104,7 @@ def test_bot_proposal_names_the_bot_and_links_the_thread():
     assert "*nephthys &lt;!channel&gt;*" in blob
     assert "from an answered question" in blob
     assert (
-        "<https://hackclub.slack.com/archives/C1/p170000|the thread it came from>"
-        in blob
+        "<https://hackclub.slack.com/archives/C1/p170000|the thread> in <#C1>" in blob
     )
     assert "<!channel>" not in blob
 
@@ -113,3 +116,41 @@ def test_reference_link_only_for_safe_https_urls():
     assert reference_link({"reference": "https://x.test/a?b=1&c=2"}) == (
         "<https://x.test/a?b=1&amp;c=2|source>"
     )
+    # Only Slack message links name a channel, and never a DM's
+    assert reference_link(
+        {"reference": "https://x.test/archives/C1/p1", "origin": "conversation"}
+    ) == ("<https://x.test/archives/C1/p1|the thread>")
+    assert reference_link(
+        {"reference": "https://hackclub.slack.com/archives/D1/p1"}
+    ) == ("<https://hackclub.slack.com/archives/D1/p1|source>")
+    assert reference_link(
+        {"reference": "https://hackclub.enterprise.slack.com/archives/G0AB/p1"}
+    ) == ("<https://hackclub.enterprise.slack.com/archives/G0AB/p1|source> in <#G0AB>")
+
+
+def test_backfill_proposals_are_not_posted(monkeypatch, tmp_path):
+    from nephthys.actions import knowledge as actions
+
+    engine = SQLiteEngine(path=str(tmp_path / "kb.db"))
+    monkeypatch.setattr(KbProposalMessage._meta, "_db", engine)
+    KbProposalMessage.create_table().run_sync()
+    client = SimpleNamespace(
+        chat_postMessage=AsyncMock(return_value={"channel": "C_KB", "ts": "1.0"}),
+        chat_update=AsyncMock(),
+    )
+    monkeypatch.setattr(actions.env, "slack_client", client)
+
+    backfilled = {**BOT_PROPOSAL, "id": 8, "note": kb_distill.BACKFILL_NOTE + "x"}
+    asyncio.run(actions.show_proposal(backfilled))
+    asyncio.run(actions.show_proposal({**backfilled, "status": "approved"}))
+    assert client.chat_postMessage.await_count == 0
+    assert client.chat_update.await_count == 0
+
+    # A person's proposal whose note happens to start the same way is posted,
+    # and so is a new one from a resolved ticket, then updated when handled
+    person = {**backfilled, "id": 9, "proposed_by": {"name": "Ada"}}
+    asyncio.run(actions.show_proposal(person))
+    asyncio.run(actions.show_proposal(BOT_PROPOSAL))
+    asyncio.run(actions.show_proposal({**BOT_PROPOSAL, "status": "approved"}))
+    assert client.chat_postMessage.await_count == 2
+    assert client.chat_update.await_count == 1

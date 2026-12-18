@@ -111,17 +111,25 @@ def proposer_ref(proposal: dict[str, Any]) -> str:
     return f"*{esc(proposal['proposed_via'])}*"
 
 
+def reference_channel(proposal: dict[str, Any]) -> str | None:
+    """The channel a Slack message link in the reference points to, if any."""
+    match = re.match(
+        r"https://(?:[\w-]+\.)*slack\.com/archives/([CG][A-Z0-9]+)/",
+        proposal.get("reference") or "",
+    )
+    return match.group(1) if match else None
+
+
 def reference_link(proposal: dict[str, Any]) -> str | None:
-    """A link to where a bot found the proposal, if the reference is one."""
+    """A link to where a bot found the proposal, if the reference is one, and
+    for a Slack message link, the channel it's in (Slack shows its name)."""
     ref = proposal.get("reference") or ""
     if not re.fullmatch(r"https://[^\s<>|]+", ref):
         return None
-    label = (
-        "the thread it came from"
-        if proposal.get("origin") == "conversation"
-        else "source"
-    )
-    return f"<{esc(ref)}|{label}>"
+    label = "the thread" if proposal.get("origin") == "conversation" else "source"
+    link = f"<{esc(ref)}|{label}>"
+    channel = reference_channel(proposal)
+    return f"{link} in <#{channel}>" if channel else link
 
 
 def proposal_summary(proposal: dict[str, Any]) -> str:
@@ -505,7 +513,8 @@ def backfill_modal() -> dict:
         [
             _section(
                 "Reads past resolved tickets and proposes the reusable answers. "
-                "Each proposal is posted for approval. You'll get a DM when it's done."
+                "They wait for review in the Knowledge tab instead of being posted "
+                "to the approval channel. You'll get a DM when it's done."
             ),
             {
                 "type": "input",
@@ -526,8 +535,8 @@ def backfill_modal() -> dict:
 
 def members_modal(spaces: list[str], default_space: str | None) -> dict:
     roles = [
-        _option("Helper: can see everything and propose", "helper"),
-        _option("Admin: can approve and manage members", "admin"),
+        _option("Helper: can see everything, propose and approve", "helper"),
+        _option("Admin: can also edit entries and manage members", "admin"),
         _option("No access", "none"),
     ]
     return _modal(

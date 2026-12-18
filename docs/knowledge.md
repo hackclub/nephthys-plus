@@ -15,7 +15,7 @@ service, with its own tables, and knows nothing about Slack or Nephthys: Nephthy
   - `manual`: written directly through the API (organiser tools, admin bots)
   - `doc`: split out of a source document a client keeps in sync
   - `conversation`: distilled from a resolved support thread by a bot, which
-    proposes it for an admin to review
+    proposes it for a helper to review
 - **Source**: a document a client keeps in sync, such as an FAQ canvas or a
   docs page, under a name the client picks (`slack-canvas/F0123`). Every `PUT`
   replaces its entries: new questions are added, changed ones updated, missing
@@ -29,8 +29,9 @@ service, with its own tables, and knows nothing about Slack or Nephthys: Nephthy
   a bot: the same person keeps the same roles in Slack, Discord or the
   dashboard.
 - **Roles**, per space:
-  - `helper`: sees the space, internal entries included, and proposes changes
-  - `admin`: everything in the space, including approving proposals and
+  - `helper`: sees the space, internal entries included, proposes changes,
+    and approves or rejects proposals
+  - `admin`: everything in the space, including editing entries directly and
     adding or removing members
   - global admin (`is_admin`): admin of every space, creates spaces and
     manages people
@@ -39,8 +40,8 @@ service, with its own tables, and knows nothing about Slack or Nephthys: Nephthy
   `read_internal`, ever see it). Writing an internal entry, or changing or
   archiving one, also needs `read_internal`.
 - **Proposal**: a change a helper asks for (create, update or archive an
-  entry). An admin approves it, optionally editing the text first, or rejects
-  it with a note. The helper can withdraw it while it's pending.
+  entry). A helper or admin approves it, optionally editing the text first, or
+  rejects it with a note. The helper can withdraw it while it's pending.
 
 Every write is recorded in `kb_audit` with the client and the person behind it.
 
@@ -80,8 +81,10 @@ act-as `slack` for this.
 
 After turning Sharp on, a space admin can press **Backfill from past tickets**
 on the Knowledge tab. It reads recent resolved tickets, or all of them, and proposes
-the reusable answers for approval, then DMs the admin a count. It needs
-`AI_API_KEY` and the `ingest` grant.
+the reusable answers, then DMs the admin a count. Unlike proposals from newly
+resolved tickets, these aren't posted to `SLACK_KB_CHANNEL`, since a big run
+would flood it: they wait under **Waiting for review** on the Knowledge tab
+(and on the dashboard). It needs `AI_API_KEY` and the `ingest` grant.
 
 ### Getting started with people
 
@@ -131,10 +134,11 @@ Club Slack account) and then:
 
 - everyone with a role sees their spaces, searches, and reads entries
   (internal ones included)
-- helpers propose new entries, suggest changes and removals, and follow
-  or withdraw their proposals
-- admins review proposals (approve, edit then approve, reject with a note),
-  edit or remove entries directly, and add, promote or remove members
+- helpers propose new entries, suggest changes and removals, follow or
+  withdraw their proposals, and review proposals (approve, edit then
+  approve, reject with a note)
+- admins also edit or remove entries directly, and add, promote or remove
+  members
 - everyone can see a space's **Documents**: each source, what keeps it up
   to date, and the entries it made. Admins add documents by pasting Markdown
   or uploading a `.md`/`.txt` file, preview which questions saving would add,
@@ -200,7 +204,7 @@ JSON. Add `KB-Acting-As: <provider>:<id>` to act for a person. Errors look like
 `{"error": "space_not_found", "detail": "..."}`.
 
 In the tables below, the last column is the permission needed. Helpers have
-`read`, `read_internal`, `propose`; admins have all of them.
+`read`, `read_internal`, `propose`, `review`; admins have all of them.
 
 ### `GET /v1/me`
 
@@ -305,7 +309,7 @@ for answers a bot finds in conversations, like a resolved support thread.
 | Route | Needs | |
 |---|---|---|
 | `POST /v1/spaces/{space}/proposals` | propose | `{kind: "create", question, answer, url?, visibility?, note?}`, or `{kind: "update", entry_id, ...fields to change, note?}`, or `{kind: "archive", entry_id, note?}` |
-| `GET /v1/spaces/{space}/proposals?status=pending&mine=true` | propose | Reviewers see everyone's; helpers only their own |
+| `GET /v1/spaces/{space}/proposals?status=pending&mine=true` | propose | Everyone with `review` (helpers and admins) sees everyone's; `mine=true` shows only your own |
 | `GET /v1/spaces/{space}/proposals/{id}` | propose | |
 | `POST /v1/spaces/{space}/proposals/{id}/approve` | review | `{question?, answer?, url?, visibility?, note?}`: anything sent replaces what was proposed |
 | `POST /v1/spaces/{space}/proposals/{id}/reject` | review | `{note?}` |

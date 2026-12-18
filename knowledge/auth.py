@@ -13,9 +13,9 @@
 #   Discord bot can't claim to be a Slack user.
 #
 # People's roles:
-# - helper in a space: read it (internal entries too), propose changes
-# - admin in a space: everything in it, including reviewing proposals and
-#   managing members
+# - helper in a space: read it (internal entries too), propose changes, and
+#   approve or reject proposals
+# - admin in a space: everything in it, including managing members
 # - global admin (kb_person.is_admin): admin of every space, and manages people
 #
 # A space the caller has no access to is a 404, so the API doesn't reveal which
@@ -41,7 +41,7 @@ KEY_PREFIX = "kb_"
 ACTING_AS_HEADER = "kb-acting-as"
 _IDENTITY = re.compile(r"^([a-z][a-z0-9_-]{0,31}):(\S{1,200})$")
 
-HELPER_PERMISSIONS = frozenset({"read", "read_internal", "propose"})
+HELPER_PERMISSIONS = frozenset({"read", "read_internal", "propose", "review"})
 ADMIN_PERMISSIONS = frozenset(
     {"read", "read_internal", "propose", "write", "ingest", "review", "manage"}
 )
