@@ -14,6 +14,7 @@ from slack_sdk.web.async_client import AsyncWebClient
 from nephthys.database.tables import KbProposalMessage
 from nephthys.database.tables import Ticket
 from nephthys.database.tables import User
+from nephthys.utils import kb_distill
 from nephthys.utils import knowledge as kb
 from nephthys.utils.env import env
 from nephthys.utils.knowledge import KBError
@@ -420,6 +421,49 @@ async def search_view(ack: AsyncAck, body: dict[str, Any], client: AsyncWebClien
             can_propose=space in kb.spaces_with(me, "propose"),
         ),
     )
+
+
+# --- backfill ---------------------------------------------------------------
+
+
+async def _can_backfill(user_id: str) -> bool:
+    space = await kb.ingest_space()
+    return bool(space) and await _can(user_id, space, "manage")
+
+
+async def open_backfill_callback(
+    ack: AsyncAck, body: dict[str, Any], client: AsyncWebClient
+):
+    await ack()
+    try:
+        if not await _can_backfill(body["user"]["id"]):
+            raise KBError(403, "forbidden")
+    except KBError as e:
+        await tell(body, client, error_text(e))
+        return
+    await client.views_open(trigger_id=body["trigger_id"], view=views.backfill_modal())
+
+
+async def backfill_view(ack: AsyncAck, body: dict[str, Any], client: AsyncWebClient):
+    user_id = body["user"]["id"]
+    limit = int(views.form_value(body["view"]["state"]["values"], "limit"))
+    try:
+        if not await _can_backfill(user_id):
+            raise KBError(403, "forbidden")
+    except KBError as e:
+        await ack(response_action="errors", errors={"limit": error_text(e)})
+        return
+    if not kb_distill.ai_client:
+        await ack(
+            response_action="errors", errors={"limit": "Backfill needs AI_API_KEY."}
+        )
+        return
+    if not kb_distill.start_backfill(user_id, limit):
+        await ack(
+            response_action="errors", errors={"limit": "A backfill is already running."}
+        )
+        return
+    await ack()
 
 
 # --- members ----------------------------------------------------------------

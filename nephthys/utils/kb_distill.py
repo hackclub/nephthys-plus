@@ -14,6 +14,7 @@ import re
 from typing import Any
 
 from openai import OpenAIError
+from slack_sdk.errors import SlackApiError
 
 from nephthys.database.enums import TicketStatus
 from nephthys.database.tables import Ticket
@@ -93,6 +94,68 @@ async def _run(ticket_id: int) -> None:
             await distill(ticket_id)
         except Exception:
             logging.exception(f"Couldn't distill ticket {ticket_id}")
+
+
+_backfilling = False
+
+
+def start_backfill(user_id: str, limit: int) -> bool:
+    """Backfills in the background. False if one is already running."""
+    global _backfilling
+    if _backfilling:
+        return False
+    _backfilling = True
+    task = asyncio.create_task(backfill(user_id, limit))
+    _tasks.add(task)
+    task.add_done_callback(_tasks.discard)
+    return True
+
+
+async def backfill(user_id: str, limit: int) -> None:
+    """Distills the most recent resolved tickets, then DMs whoever asked."""
+    global _backfilling
+    checked = proposed = failed = 0
+    stopped = ""
+    try:
+        tickets = (
+            await Ticket.select(Ticket.id)
+            .where(Ticket.status == TicketStatus.CLOSED)
+            .order_by(Ticket.created_at, ascending=False)
+            .limit(limit)
+        )
+        for ticket in tickets:
+            async with _limit:
+                result = await _backfill_one(ticket["id"])
+            checked += 1
+            proposed += result == "proposed"
+            failed += result in ("failed", "ai failed", "unreachable")
+            if result in ("forbidden", "no space"):
+                stopped = " Stopped early: Nephthys needs the ingest grant."
+                break
+    except Exception:
+        logging.exception("Knowledge base backfill failed")
+        stopped = " Stopped early because of an error."
+    finally:
+        _backfilling = False
+    await env.slack_client.chat_postMessage(
+        channel=user_id,
+        text=f"Knowledge base backfill finished: {checked} tickets checked, "
+        f"{proposed} proposed, {failed} failed.{stopped}",
+    )
+
+
+async def _backfill_one(ticket_id: int) -> str:
+    for _ in range(3):
+        try:
+            return await distill(ticket_id)
+        except SlackApiError as e:
+            if e.response.get("error") != "ratelimited":
+                break
+            await asyncio.sleep(int(e.response.headers.get("Retry-After", 30)))
+        except Exception:
+            logging.exception(f"Couldn't distill ticket {ticket_id}")
+            break
+    return "failed"
 
 
 async def distill(ticket_id: int) -> str:

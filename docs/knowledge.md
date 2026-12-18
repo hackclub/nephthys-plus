@@ -76,6 +76,13 @@ Everyone in `SLACK_BTS_CHANNEL` gets the `helper` role in each space Nephthys
 has `ingest` on, and loses it when they leave the channel. Nephthys needs
 act-as `slack` for this.
 
+### Backfill
+
+After turning Sharp on, a space admin can press **Backfill from past tickets**
+on the Knowledge tab. It reads the most recent resolved tickets and proposes
+the reusable answers for approval, then DMs the admin a count. It needs
+`AI_API_KEY` and the `ingest` grant.
+
 ### Getting started with people
 
 ```bash

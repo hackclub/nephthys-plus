@@ -465,6 +465,34 @@ def search_modal(
     )
 
 
+def backfill_modal() -> dict:
+    options = [
+        _option(f"Last {n} resolved tickets", str(n)) for n in (50, 100, 250, 500)
+    ]
+    return _modal(
+        "Backfill",
+        [
+            _section(
+                "Reads past resolved tickets and proposes the reusable answers. "
+                "Each proposal is posted for approval. You'll get a DM when it's done."
+            ),
+            {
+                "type": "input",
+                "block_id": "limit",
+                "label": {"type": "plain_text", "text": "How far back"},
+                "element": {
+                    "type": "static_select",
+                    "action_id": "limit",
+                    "options": options,
+                    "initial_option": options[0],
+                },
+            },
+        ],
+        callback_id="kb-backfill",
+        submit="Start",
+    )
+
+
 def members_modal(spaces: list[str], default_space: str | None) -> dict:
     roles = [
         _option("Helper: can see everything and propose", "helper"),

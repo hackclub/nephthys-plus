@@ -89,6 +89,12 @@ async def get_knowledge_view(slack_id: str, user: User | None) -> dict:
                 ":busts_in_silhouette: Manage access", "kb-open-members", "members"
             )
         )
+    if manageable:
+        buttons.append(
+            views._button(
+                ":rewind: Backfill from past tickets", "kb-open-backfill", "backfill"
+            )
+        )
     if buttons:
         blocks.append({"type": "actions", "elements": buttons})
     blocks.append(
