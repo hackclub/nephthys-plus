@@ -1,6 +1,7 @@
 import logging
 
 from nephthys.database.tables import User
+from nephthys.utils import knowledge as kb
 from nephthys.utils.env import env
 
 
@@ -23,6 +24,10 @@ async def update_helpers():
             text=f"No members found in the bts channel. <@{env.slack_maintainer_id}>",
         )
         return
+
+    former = await User.objects().where(
+        (User.helper.eq(True)) & User.slack_id.not_in(team_ids)
+    )
 
     # unset helpers not in the team
     await User.update({User.helper: False}).where(
@@ -60,6 +65,9 @@ async def update_helpers():
             action="DO UPDATE",
             values=[User.helper],
         )
+
+    await kb.remove_helpers([user.slack_id for user in former])
+    await kb.sync_helpers()
 
     # ensure the bot maintainer is an admin
     await User.update({User.admin: True}).where(

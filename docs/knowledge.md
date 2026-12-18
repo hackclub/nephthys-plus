@@ -70,6 +70,12 @@ So the three places people use it all go through the same API:
 A different bot on a different platform gets the same features by doing the
 same three steps.
 
+### Nephthys's helpers
+
+Everyone in `SLACK_BTS_CHANNEL` gets the `helper` role in each space Nephthys
+has `ingest` on, and loses it when they leave the channel. Nephthys needs
+act-as `slack` for this.
+
 ### Getting started with people
 
 ```bash
@@ -320,6 +326,8 @@ to propose it anyway.
 | `GET /v1/spaces/{space}/members` | manage | |
 | `PUT /v1/spaces/{space}/members/{identity}` | manage | `{role: "helper" \| "admin", name?}`. Creates the person if they're new |
 | `DELETE /v1/spaces/{space}/members/{identity}` | manage | |
+| `PUT /v1/spaces/{space}/helpers/{identity}` | a client itself, with `ingest` and act-as for that provider | `{name?}`. Adds a helper; never changes an existing role |
+| `DELETE /v1/spaces/{space}/helpers/{identity}` | same | Removes them if their role is `helper` |
 | `GET /v1/people` | global admin | Everyone, with identities and roles |
 | `PUT /v1/people/{identity}` | global admin | `{name?, is_admin?}` |
 | `POST /v1/people/{identity}/identities` | global admin | `{identity: "discord:42"}` links another account to the same person |

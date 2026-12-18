@@ -13,6 +13,7 @@ from typing import Any
 import httpx
 
 from nephthys.database.tables import AppSetting
+from nephthys.database.tables import User
 from nephthys.utils.env import env
 
 WEBHOOK_PATH = "/kb/webhook"
@@ -221,6 +222,40 @@ async def ingest_space() -> str | None:
         return env.kb_space
     spaces = (await request("GET", "/v1/spaces"))["spaces"]
     return next((s["slug"] for s in spaces if "ingest" in s["permissions"]), None)
+
+
+async def _ingest_spaces() -> list[str]:
+    spaces = (await request("GET", "/v1/spaces"))["spaces"]
+    return [s["slug"] for s in spaces if "ingest" in s["permissions"]]
+
+
+async def sync_helpers() -> None:
+    """Gives every Nephthys helper the helper role. Admins stay admins."""
+    if not enabled():
+        return
+    try:
+        spaces = await _ingest_spaces()
+        helpers = await User.objects().where(User.helper.eq(True))
+        for space in spaces:
+            for user in helpers:
+                await request(
+                    "PUT",
+                    f"/v1/spaces/{space}/helpers/slack:{user.slack_id}",
+                    json={"name": user.username},
+                )
+    except KBError as e:
+        logging.error(f"Couldn't give helpers knowledge base access: {e}")
+
+
+async def remove_helpers(slack_ids: list[str]) -> None:
+    if not enabled() or not slack_ids:
+        return
+    try:
+        for space in await _ingest_spaces():
+            for slack_id in slack_ids:
+                await request("DELETE", f"/v1/spaces/{space}/helpers/slack:{slack_id}")
+    except KBError as e:
+        logging.error(f"Couldn't remove former helpers from the knowledge base: {e}")
 
 
 async def sync_source(space: str, ref: str, body: dict[str, Any]) -> dict:

@@ -734,6 +734,63 @@ async def delete_member(req: Request):
     return ok({"identity": f"{provider}:{external_id}", "role": None})
 
 
+async def _helper_client(req: Request):
+    """A bot keeping its own helpers in a space, as itself."""
+    caller = await authenticate(req)
+    if caller.person is not None:
+        raise ApiError(403, "forbidden", "Only a bot, as itself, can do this")
+    space = await require(caller, req.path_params["space"], "ingest")
+    provider, external_id = parse_identity(req.path_params["identity"])
+    if provider not in caller.act_as_providers:
+        raise ApiError(
+            403, "cannot_act_as", f"This client may not act for {provider} users"
+        )
+    return caller, space, provider, external_id
+
+
+async def put_helper(req: Request):
+    caller, space, provider, external_id = await _helper_client(req)
+    data: PersonIn = await body(req, PersonIn)
+    person = await find_person(provider, external_id)
+    person_id = (
+        person["id"]
+        if person
+        else await ensure_person(provider, external_id, data.name)
+    )
+    added = await Membership.raw(
+        "INSERT INTO kb_membership (person_id, space_id, role) VALUES ({}, {}, 'helper') "
+        "ON CONFLICT (person_id, space_id) DO NOTHING RETURNING person_id",
+        person_id,
+        space.id,
+    )
+    if added:
+        await store.audit(
+            caller.actor,
+            "member.set",
+            space_id=space.id,
+            detail={"identity": f"{provider}:{external_id}", "role": "helper"},
+        )
+    return ok({"identity": f"{provider}:{external_id}", "added": bool(added)})
+
+
+async def delete_helper(req: Request):
+    caller, space, provider, external_id = await _helper_client(req)
+    person = await find_person(provider, external_id)
+    if person:
+        await Membership.delete().where(
+            (Membership.person_id == person["id"])
+            & (Membership.space_id == space.id)
+            & (Membership.role == "helper")
+        )
+        await store.audit(
+            caller.actor,
+            "member.remove",
+            space_id=space.id,
+            detail={"identity": f"{provider}:{external_id}"},
+        )
+    return ok({"identity": f"{provider}:{external_id}"})
+
+
 async def list_people(req: Request):
     caller = await authenticate(req)
     require_global_admin(caller)
@@ -1143,6 +1200,8 @@ routes = [
     Route(f"{SPACE}/members", list_members, methods=["GET"]),
     Route(f"{SPACE}/members/{{identity}}", put_member, methods=["PUT"]),
     Route(f"{SPACE}/members/{{identity}}", delete_member, methods=["DELETE"]),
+    Route(f"{SPACE}/helpers/{{identity}}", put_helper, methods=["PUT"]),
+    Route(f"{SPACE}/helpers/{{identity}}", delete_helper, methods=["DELETE"]),
     Route(f"{SPACE}/sources", list_sources, methods=["GET"]),
     Route(f"{SPACE}/sources/{{ref:path}}", get_source, methods=["GET"]),
     Route(f"{SPACE}/sources/{{ref:path}}", put_source, methods=["PUT"]),

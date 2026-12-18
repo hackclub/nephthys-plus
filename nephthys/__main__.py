@@ -21,6 +21,7 @@ from nephthys.utils.env import env
 from nephthys.utils.faq import refresh_faq_entries
 from nephthys.utils.knowledge import enabled as kb_enabled
 from nephthys.utils.knowledge import ensure_webhook as ensure_kb_webhook
+from nephthys.utils.knowledge import sync_helpers as sync_kb_helpers
 from nephthys.utils.logging import parse_level_name
 from nephthys.utils.logging import send_heartbeat
 from nephthys.utils.logging import setup_otel_logging
@@ -115,6 +116,7 @@ async def main(_app: Starlette):
                 max_instances=1,
                 next_run_time=datetime.now(),
             )
+            scheduler.add_job(sync_kb_helpers, "interval", minutes=30, max_instances=1)
         scheduler.start()
 
         delete_msg_task = asyncio.create_task(process_queue())
