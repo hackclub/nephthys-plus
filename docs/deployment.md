@@ -42,7 +42,7 @@ You'll also need the IDs (`C...`) of the channels the bot uses: the help channel
 
 The template gives the app and database 100m CPU and 512 MiB memory each. Adjust them on the deployed resources if your workspace needs more.
 
-**Raise the app to at least 1 GiB of memory.** The `local` backend (`DECISION_BACKEND=local`) runs two classifiers and an embedding model inside the app, which peak around 520 MB on their own. In a container with less than 768 MB the bot still runs, but it logs `Local classifiers disabled` and sends no FAQ suggestions or category tags. The trained models and the embedding model are baked into the image, so nothing else needs setting.
+The `local` backend (`DECISION_BACKEND=local`) runs two classifiers inside the app. Their trained models ship in the image, and they get embeddings from Hack Club AI, so `AI_API_KEY` must be set.
 
 ## 3. Final prerequisites
 
@@ -84,7 +84,7 @@ Nephthys Sharp adds the [knowledge base](knowledge.md) to Nephthys Plus. It runs
 
 3. Add `KB_API_KEY` (the key from step 2) and `KB_SPACE=my-program`, and redeploy
 
-Leave `KB_URL` unset. Set it only if you run the knowledge base as its own service instead (the image with `SERVICE=knowledge`, see [its docs](knowledge.md#running-it)), for example so other bots keep it when Nephthys restarts. It shares the embedding model the local classifiers already load, so the model isn't held in memory twice. Keep an eye on memory after turning it on.
+Leave `KB_URL` unset. Set it only if you run the knowledge base as its own service instead (the image with `SERVICE=knowledge`, see [its docs](knowledge.md#running-it)), for example so other bots keep it when Nephthys restarts. Semantic search gets its embeddings from Hack Club AI, using `AI_API_KEY`.
 
 ## Updating
 

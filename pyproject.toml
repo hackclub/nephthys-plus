@@ -57,8 +57,6 @@ dev = [
 
 [project.optional-dependencies]
 local-classifier = [
-    "fastembed>=0.9.1",
-    "onnxruntime>=1.32.0",
     "scikit-learn==1.9.1",
     "scipy>=1.18.1",
 ]

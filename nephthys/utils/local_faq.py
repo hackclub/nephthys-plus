@@ -8,8 +8,7 @@ import os
 import pickle
 from typing import Any
 
-from nephthys.utils.local_embed import enough_memory
-from nephthys.utils.local_embed import get_embedder
+from knowledge import embed
 from nephthys.utils.scrub import correct_typos
 from nephthys.utils.scrub import scrub
 from nephthys.utils.scrub import vocab_words
@@ -38,9 +37,6 @@ def _load() -> dict[str, Any] | None:
     if not path:
         _load_failed = True
         return None
-    if not enough_memory():
-        _load_failed = True
-        return None
     try:
         with open(path, "rb") as f:
             _model = pickle.load(f)
@@ -51,7 +47,7 @@ def _load() -> dict[str, Any] | None:
     return _model
 
 
-def _predict(model: dict[str, Any], text: str) -> tuple[str, float]:
+def _predict(model: dict[str, Any], text: str) -> tuple[str, float] | None:
     if model.get("scrub"):
         if "_words" not in model:
             model["_words"] = vocab_words(model["tfidf"], model.get("terms", ()))
@@ -59,13 +55,11 @@ def _predict(model: dict[str, Any], text: str) -> tuple[str, float]:
     x = model["tfidf"].transform([text])
     if model.get("embed"):
         # v2 models add bge embeddings to the TF-IDF features
-        import numpy as np
         import scipy.sparse as sp  # pyright: ignore[reportMissingImports]
 
-        emb = np.array(
-            list(get_embedder(model["embed"]).embed([text])), dtype=np.float32
-        )
-        emb = emb / np.linalg.norm(emb, axis=1, keepdims=True)
+        emb = embed.vectors([text], model["embed"])
+        if emb is None:
+            return None
         x = sp.hstack([x, sp.csr_matrix(emb)]).tocsr()
     probs = model["clf"].predict_proba(x)[0]
     top = int(probs.argmax())
@@ -78,10 +72,13 @@ async def local_faq_question(text: str) -> str | None:
     if model is None:
         return None
     try:
-        label, confidence = await asyncio.to_thread(_predict, model, text)
+        prediction = await asyncio.to_thread(_predict, model, text)
     except Exception:
         logging.error("Local FAQ prediction failed", exc_info=True)
         return None
+    if prediction is None:
+        return None
+    label, confidence = prediction
     if label == "none" or confidence < _threshold():
         return None
     return label

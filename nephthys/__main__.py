@@ -14,7 +14,6 @@ from starlette.applications import Starlette
 from nephthys.tasks.close_stale import close_stale_tickets
 from nephthys.tasks.daily_stats import send_daily_stats
 from nephthys.tasks.update_helpers import update_helpers
-from nephthys.utils import local_embed
 from nephthys.utils.anchor import ensure_latest as ensure_anchor_latest
 from nephthys.utils.delete_thread import process_queue
 from nephthys.utils.env import env
@@ -54,15 +53,11 @@ matplotlib.use("agg")
 
 def _kb_lifespan():
     # Starlette skips a mounted app's lifespan, so the embedded knowledge
-    # base's pool, embedding model and webhook deliveries start here
+    # base's pool, embedding and webhook deliveries start here
     if not env.kb_embedded:
         return contextlib.nullcontext()
-    from knowledge import config as kb_config
-    from knowledge import embed as kb_embed
     from knowledge.api import app as kb_app
 
-    if kb_config.EMBED_MODEL == local_embed.EMBED_MODEL:
-        kb_embed.share_loader(local_embed.get_embedder)
     return kb_app.router.lifespan_context(kb_app)
 
 

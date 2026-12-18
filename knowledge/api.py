@@ -1160,17 +1160,30 @@ async def on_error(req: Request, exc: Exception):
     return JSONResponse({"error": "internal_error"}, status_code=500)
 
 
+async def _keep_embedded():
+    while True:
+        try:
+            if done := await store.reembed_stale():
+                logging.info(f"Embedded {done} entries")
+        except Exception:
+            logging.exception("Couldn't embed older entries")
+        await asyncio.sleep(3600)
+
+
 @contextlib.asynccontextmanager
 async def lifespan(app: Starlette):
     config.require_database_url()
     await DB.start_connection_pool()
-    await embed.warm_up()
+    embedding = asyncio.create_task(_keep_embedded())
     stop = asyncio.Event()
     deliveries = asyncio.create_task(events.run_deliveries(stop))
     try:
         yield
     finally:
         stop.set()
+        embedding.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await embedding
         await deliveries
         await DB.close_connection_pool()
 

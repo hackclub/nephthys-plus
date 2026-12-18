@@ -95,15 +95,16 @@ It uses the same image and dependencies as Nephthys.
 |---|---|---|
 | `KB_DATABASE_URL` | `DATABASE_URL` | Postgres for the knowledge base. Tables are prefixed `kb_`, so sharing Nephthys's database also works |
 | `KB_PORT` | 3100 (3000 in Docker) | |
-| `KB_EMBEDDINGS` | `true` | `false` turns semantic search off and uses full-text search only. The model needs about 500 MB of memory |
-| `KB_EMBED_MODEL` | `BAAI/bge-base-en-v1.5` | Changing it means existing entries need re-embedding |
+| `KB_EMBEDDINGS` | `true` | `false` turns semantic search off and uses full-text search only |
+| `AI_API_KEY`, `AI_BASE_URL` | Hack Club AI | Where embeddings come from. Without a key, search is full-text only |
+| `KB_EMBED_MODEL` | `baai/bge-base-en-v1.5` | Entries are re-embedded in the background after a change |
 | `KB_DUPLICATE_SIMILARITY` | 0.92 | A new entry or proposal whose question is at least this similar to an existing entry's question is refused (answers aren't compared, so a reworded question with a different answer still counts) |
 
 Locally:
 
 ```bash
 PICCOLO_CONF=knowledge.piccolo_conf uv run piccolo migrations forwards knowledge
-uv run --extra local-classifier knowledge serve
+uv run knowledge serve
 ```
 
 In Docker, run the image with `SERVICE=knowledge`. The entrypoint runs the

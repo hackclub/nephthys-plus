@@ -20,13 +20,15 @@ ENVIRONMENT = os.environ.get("KB_ENVIRONMENT") or os.environ.get(
     "ENVIRONMENT", "development"
 )
 
-# Semantic search. Off means full-text search only, which needs no model and
-# far less memory (the embedding model takes about 500 MB).
+# Semantic search. Off, or without an AI key, means full-text search only
 EMBEDDINGS = _flag("KB_EMBEDDINGS", True)
-EMBED_MODEL = os.environ.get("KB_EMBED_MODEL", "BAAI/bge-base-en-v1.5")
-EMBED_CACHE = os.environ.get("KB_EMBED_CACHE") or os.environ.get(
-    "LOCAL_CATEGORY_EMBED_CACHE"
-)
+EMBED_MODEL = os.environ.get("KB_EMBED_MODEL", "baai/bge-base-en-v1.5")
+AI_API_KEY = os.environ.get("AI_API_KEY") or os.environ.get("HACK_CLUB_AI_API_KEY")
+AI_BASE_URL = (
+    os.environ.get("AI_BASE_URL")
+    or os.environ.get("HACK_CLUB_AI_BASE_URL")
+    or "https://ai.hackclub.com/proxy/v1"
+).rstrip("/")
 
 # A new manual entry this similar to an existing one is refused as a duplicate.
 DUPLICATE_SIMILARITY = float(os.environ.get("KB_DUPLICATE_SIMILARITY", 0.92))

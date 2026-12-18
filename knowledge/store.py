@@ -78,6 +78,36 @@ async def _embedding_fields(question: str, answer: str) -> dict[Any, Any]:
     return {Entry.embedding: vectors[0], Entry.embed_model: embed.model_name()}
 
 
+async def reembed_stale() -> int:
+    """Embeds approved entries that have no vector from the current model."""
+    model = embed.model_name()
+    if not model:
+        return 0
+    rows = await Entry.raw(
+        "SELECT id, question, answer FROM kb_entry WHERE status = 'approved' "
+        "AND (embedding IS NULL OR embed_model IS DISTINCT FROM {})",
+        model,
+    )
+    done = 0
+    for start in range(0, len(rows), embed.BATCH):
+        batch = rows[start : start + embed.BATCH]
+        vectors = await embed.embed_entries(
+            [(r["question"], r["answer"]) for r in batch]
+        )
+        if vectors is None:
+            break
+        for row, vector in zip(batch, vectors):
+            await Entry.update(
+                {
+                    Entry.embedding: vector,
+                    Entry.embed_model: model,
+                    Entry.updated_at: now(),
+                }
+            ).where(Entry.id == row["id"])
+        done += len(batch)
+    return done
+
+
 async def create_entry(
     actor: Actor,
     space_id: int,

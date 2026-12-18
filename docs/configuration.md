@@ -207,6 +207,5 @@ You may wish to disable the daily summary for every low-traffic support channels
 | `ANCHOR_APPROVALS_REQUIRED` | How many distinct helpers (the proposer counts as one) must approve a change to the channel anchor before it goes live | `3` |
 | `ANCHOR_PROPOSAL_EXPIRY_DAYS` | How many days a pending anchor change waits for approvals before it's discarded; set to `0` to never expire | `21` |
 | `DAILY_SUMMARY_MAX_TICKETS` | Maximum number of not-yet-closed tickets listed in the daily summary | `50` |
-| `LOCAL_CLASSIFIER_MIN_MEMORY_MB` | The local classifiers stay off if the container's memory limit is below this | `768` |
 | `FAQ_MODEL_THRESHOLD` | How confident the local FAQ model must be before it suggests an entry | `0.45` |
 | `LOCAL_MODEL_URL` | Private URL the container downloads `faq_model.pkl` and `category_model.pkl` from at startup. Without it the local classifiers are off | none |

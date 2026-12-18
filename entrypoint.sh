@@ -11,7 +11,6 @@ if [ "${SERVICE:-nephthys}" = "knowledge" ]; then
   echo "[entrypoint/INFO] Starting the knowledge base"
   # Port 3000 inside the container so the image's HEALTHCHECK works for both
   export KB_PORT="${KB_PORT:-3000}"
-  export KB_EMBED_CACHE="${KB_EMBED_CACHE:-/app/models/embed}"
   exec knowledge serve
 fi
 
