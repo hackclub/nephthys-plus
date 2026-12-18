@@ -263,16 +263,6 @@ class AnchorApproval(Table, tablename="anchor_approval"):
     created_at = Timestamptz(default=TimestamptzNow())
 
 
-class DecisionVote(Table, tablename="decision_vote"):
-    """A helper's vote on which backend makes the bot's decisions (local or jev).
-    One vote per voter; the majority wins."""
-
-    id = Serial(primary_key=True, unique=True)
-    voter = Text(unique=True)
-    backend = Text()
-    created_at = Timestamptz(default=TimestamptzNow())
-
-
 class AppSetting(Table, tablename="app_setting"):
     """Settings helpers change from the App Home, overriding the env defaults."""
 

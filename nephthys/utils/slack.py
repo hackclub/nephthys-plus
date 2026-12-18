@@ -56,7 +56,6 @@ from nephthys.options.category_tags import get_category_tags
 from nephthys.options.team_tags import get_team_tags
 from nephthys.utils.anchor import handle_channel_message
 from nephthys.utils.anchor import raise_required_approvals
-from nephthys.utils.decision_backend import cast_vote
 from nephthys.utils.env import env
 from nephthys.utils.nps import rating_for
 from nephthys.utils.nps import update_nps_anchor
@@ -453,15 +452,6 @@ async def delete_macro(ack: AsyncAck, body: Dict[str, Any], client: AsyncWebClie
 @app.view("macro_form")
 async def macro_form(ack: AsyncAck, body: Dict[str, Any], client: AsyncWebClient):
     await macro_form_view_callback(ack, body, client)
-
-
-@app.action(re.compile(r"decision-vote-(local|jev)"))
-async def decision_vote(ack: AsyncAck, body: Dict[str, Any], client: AsyncWebClient):
-    await ack()
-    user_id = body["user"]["id"]
-    backend = body["actions"][0]["value"]
-    if await cast_vote(user_id, backend):
-        await open_app_home(AppHomeView.DECISIONS, client, user_id)
 
 
 @app.action("anchor-approvals")

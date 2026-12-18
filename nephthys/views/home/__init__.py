@@ -11,7 +11,7 @@ class AppHomeView(Enum):
     MY_STATS = "my-stats", "My Stats"
     MACROS = "macros", "Macros"
     AI_FEEDBACK = "ai-feedback", "AI Feedback"
-    DECISIONS = "decisions", "Decisions"
+    DECISIONS = "decisions", "Anchor"
     KNOWLEDGE = "knowledge", "Knowledge"
     PREFERENCES = "preferences", "Preferences"
 
