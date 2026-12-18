@@ -446,7 +446,8 @@ async def open_backfill_callback(
 
 async def backfill_view(ack: AsyncAck, body: dict[str, Any], client: AsyncWebClient):
     user_id = body["user"]["id"]
-    limit = int(views.form_value(body["view"]["state"]["values"], "limit"))
+    choice = views.form_value(body["view"]["state"]["values"], "limit")
+    limit = None if choice == "all" else int(choice)
     try:
         if not await _can_backfill(user_id):
             raise KBError(403, "forbidden")

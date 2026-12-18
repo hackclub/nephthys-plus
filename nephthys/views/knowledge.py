@@ -469,6 +469,7 @@ def backfill_modal() -> dict:
     options = [
         _option(f"Last {n} resolved tickets", str(n)) for n in (50, 100, 250, 500)
     ]
+    options.append(_option("All resolved tickets", "all"))
     return _modal(
         "Backfill",
         [

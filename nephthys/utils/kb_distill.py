@@ -99,7 +99,7 @@ async def _run(ticket_id: int) -> None:
 _backfilling = False
 
 
-def start_backfill(user_id: str, limit: int) -> bool:
+def start_backfill(user_id: str, limit: int | None) -> bool:
     """Backfills in the background. False if one is already running."""
     global _backfilling
     if _backfilling:
@@ -111,18 +111,19 @@ def start_backfill(user_id: str, limit: int) -> bool:
     return True
 
 
-async def backfill(user_id: str, limit: int) -> None:
-    """Distills the most recent resolved tickets, then DMs whoever asked."""
+async def backfill(user_id: str, limit: int | None) -> None:
+    """Distills the most recent resolved tickets (all with no limit), then DMs
+    whoever asked."""
     global _backfilling
     checked = proposed = failed = 0
     stopped = ""
     try:
-        tickets = (
-            await Ticket.select(Ticket.id)
+        query = (
+            Ticket.select(Ticket.id)
             .where(Ticket.status == TicketStatus.CLOSED)
             .order_by(Ticket.created_at, ascending=False)
-            .limit(limit)
         )
+        tickets = await (query if limit is None else query.limit(limit))
         for ticket in tickets:
             async with _limit:
                 result = await _backfill_one(ticket["id"])

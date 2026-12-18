@@ -79,7 +79,7 @@ act-as `slack` for this.
 ### Backfill
 
 After turning Sharp on, a space admin can press **Backfill from past tickets**
-on the Knowledge tab. It reads the most recent resolved tickets and proposes
+on the Knowledge tab. It reads recent resolved tickets, or all of them, and proposes
 the reusable answers for approval, then DMs the admin a count. It needs
 `AI_API_KEY` and the `ingest` grant.
 
