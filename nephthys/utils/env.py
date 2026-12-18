@@ -158,6 +158,10 @@ class Environment:
         self.slack_help_channel = os.environ.get("SLACK_HELP_CHANNEL", "unset")
         self.slack_ticket_channel = os.environ.get("SLACK_TICKET_CHANNEL")
         self.slack_bts_channel = os.environ.get("SLACK_BTS_CHANNEL", "unset")
+        # Where knowledge base proposals are posted for approval
+        self.slack_kb_channel = (
+            os.environ.get("SLACK_KB_CHANNEL") or self.slack_bts_channel
+        )
         self.slack_maintainer_id = os.environ.get("SLACK_MAINTAINER_ID", "unset")
         self.feedback_channel_id = os.environ.get("FEEDBACK_CHANNEL_ID")
         self.program = os.environ.get("PROGRAM", "summer_of_making")

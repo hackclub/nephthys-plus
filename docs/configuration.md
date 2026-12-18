@@ -31,6 +31,7 @@ These should always be configured.
 | `HELPER_OAUTH_CLIENT_ID` | Optional | Slack app client ID. With `HELPER_OAUTH_CLIENT_SECRET` and `TOKEN_ENCRYPTION_KEY`, enables helper OAuth: helpers connect from the App Home dashboard or on joining the bts channel so macros can delete their own trigger messages. Add `BASE_URL/slack/oauth/callback` as a redirect URL in the Slack app | _N/A_ |
 | `HELPER_OAUTH_CLIENT_SECRET` | Optional | Slack app client secret | _N/A_ |
 | `TOKEN_ENCRYPTION_KEY` | Optional | Fernet key used to encrypt stored helper tokens | _N/A_ |
+| `SLACK_KB_CHANNEL` | Optional | Channel ID where [knowledge base](knowledge.md) proposals are posted for approval. Invite the bot to it | `SLACK_BTS_CHANNEL` |
 | `SHARP` | Optional | `true` turns on the optional Nephthys Sharp upgrade, which adds the [knowledge base](knowledge.md). `false` behaves like Nephthys Plus and ignores the `KB_*` settings | `false` |
 | `KB_URL` | Optional | URL of a separately run [knowledge base](knowledge.md) service. Leave it unset to run the knowledge base inside the bot (served at `/knowledge`). With `SHARP=true`, `KB_API_KEY` turns on the BTS review messages and the "Add to knowledge base" shortcut. The Knowledge tab shows whenever `SHARP=true`, and says the knowledge base isn't set up until `KB_API_KEY` is set | _Unset_ (runs inside the bot) |
 | `KB_API_KEY` | Optional | This bot's knowledge base API key (`knowledge client create <name>`) | _Unset_ |

@@ -1,4 +1,4 @@
-# Slack side of the knowledge base: review messages in the BTS channel, the
+# Slack side of the knowledge base: review messages in the approval channel, the
 # buttons and modals behind them, and the "Add to knowledge base" shortcut.
 #
 # Every action calls the knowledge base acting as whoever clicked, so the
@@ -75,11 +75,11 @@ async def refresh_home(client: AsyncWebClient, user_id: str) -> None:
         await open_app_home(AppHomeView.KNOWLEDGE, client, user_id)
 
 
-# --- BTS channel messages ---------------------------------------------------
+# --- approval channel messages ---------------------------------------------------
 
 
 async def show_proposal(proposal: dict[str, Any]) -> None:
-    """Posts the proposal to the BTS channel, or updates the message already
+    """Posts the proposal to the approval channel, or updates the message already
     there. Pending ones get review buttons; handled ones show the outcome."""
     client = env.slack_client
     blocks = views.proposal_blocks(
@@ -104,7 +104,7 @@ async def show_proposal(proposal: dict[str, Any]) -> None:
         )
         return
     res = await client.chat_postMessage(
-        channel=env.slack_bts_channel, text=text, blocks=blocks, unfurl_links=False
+        channel=env.slack_kb_channel, text=text, blocks=blocks, unfurl_links=False
     )
     await KbProposalMessage.insert(
         KbProposalMessage(

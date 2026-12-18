@@ -119,7 +119,7 @@ async def get_knowledge_view(slack_id: str, user: User | None) -> dict:
             if len(pending) > MAX_PER_SPACE:
                 blocks.append(
                     _section(
-                        f"…and more in `{space}`. Handle these first, or see the BTS channel."
+                        f"…and more in `{space}`. Handle these first, or see the approval channel."
                     )
                 )
         if not found:
