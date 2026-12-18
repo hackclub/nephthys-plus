@@ -40,6 +40,19 @@ def test_kb_entry_without_link_quotes_the_answer_escaped():
     assert "> Yes &lt;!channel&gt;\n> every Friday" in text
 
 
+def test_kb_entry_linking_a_ticket_quotes_the_answer():
+    entry = FaqEntry(
+        section_id="kb:6",
+        question="Are there bass grants?",
+        answer="Not right now.",
+        from_kb=True,
+        url="https://hackclub.slack.com/archives/C1/p1?thread_ts=1&cid=C1",
+    )
+    text = faq_suggestion_text(entry)
+    assert "> Not right now." in text
+    assert "/archives/" not in text
+
+
 def test_kb_candidates_keeps_public_unique_questions(monkeypatch):
     async def fake_search(slack_id, space, query, k=8):
         assert slack_id is None

@@ -55,7 +55,7 @@ faq_entries: list[FaqEntry] = []
 _last_refresh_failed = False
 _kb_sync_failed = False
 # How many knowledge base entries the AI chooses between for a nudge
-KB_CANDIDATES = 8
+KB_CANDIDATES = 20
 _events_entry_missing = False
 MIN_EVENTS = 3
 
@@ -249,7 +249,7 @@ def faq_section_url(entry: FaqEntry) -> str | None:
     """Deep link to a single question in the FAQ canvas. A knowledge base
     entry links wherever it says, which may be nowhere."""
     if entry.from_kb:
-        return entry.url
+        return None if "/archives/" in (entry.url or "") else entry.url
     return f"{env.transcript.faq_link}?focus_section_id={entry.section_id}"
 
 
