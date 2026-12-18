@@ -120,7 +120,12 @@ async def get_knowledge_view(slack_id: str, user: User | None) -> dict:
                 continue
             for proposal in pending[:MAX_PER_SPACE]:
                 found = True
-                blocks += views.proposal_blocks(proposal, review_buttons=True)
+                blocks += views.proposal_blocks(
+                    proposal,
+                    review_buttons=True,
+                    withdraw_button=kb.slack_id_of(proposal.get("proposed_by"))
+                    == slack_id,
+                )
                 blocks.append({"type": "divider"})
             if len(pending) > MAX_PER_SPACE:
                 blocks.append(

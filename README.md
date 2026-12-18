@@ -74,8 +74,8 @@ Part of the optional Nephthys Sharp upgrade.
 
 Nephthys is one of its clients. It is off unless `SHARP=true`; without that the bot behaves like Nephthys Plus. With `SHARP=true` and `KB_API_KEY` set (leave `KB_URL` unset to run the knowledge base inside the bot; `KB_SPACE` is optional, without it Nephthys uses the first space it can):
 
-- **BTS channel**: every proposal is posted with Approve, Edit and approve, and Reject buttons. Only admins of that space can use them; the message updates with the outcome, and the proposer gets a DM.
-- **App Home → Knowledge**: search, propose an entry, your pending proposals (with Withdraw), the review queue for admins, and Manage access for admins to make people helpers or admins.
+- **BTS channel**: every proposal is posted with Approve, Edit and approve, and Reject buttons. Helpers and admins of that space can use them; the message updates with the outcome, and the proposer gets a DM.
+- **App Home → Knowledge**: search, propose an entry, your pending proposals (with Withdraw), the review queue, and Manage access for admins to make people helpers or admins.
 - **Add to knowledge base**: a message shortcut. On a helper's reply in a help thread it proposes the ticket's question with that reply as the answer.
 - **Learning from resolved tickets**: when a ticket is resolved, the AI (`AI_DISTILL_MODEL`) reads the thread and, if helpers gave an answer other people could use, writes it up as a general question and answer. Nephthys proposes it for review in the BTS channel (or `SLACK_KB_CHANNEL`), with a link to the thread. Messages containing `##` are never shown to the AI for this, and a question containing it keeps its whole ticket out. Answers that only applied to that person, threads nobody answered, and questions the knowledge base already has (or has pending) are skipped. Needs the `ingest` grant: `knowledge grant <client> <space> read,ingest`. Turn it off with `KB_DISTILL=false`.
 

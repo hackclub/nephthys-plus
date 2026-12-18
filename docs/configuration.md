@@ -36,7 +36,7 @@ These should always be configured.
 | `KB_URL` | Optional | URL of a separately run [knowledge base](knowledge.md) service. Leave it unset to run the knowledge base inside the bot (served at `/knowledge`). With `SHARP=true`, `KB_API_KEY` turns on the BTS review messages and the "Add to knowledge base" shortcut. The Knowledge tab shows whenever `SHARP=true`, and says the knowledge base isn't set up until `KB_API_KEY` is set | _Unset_ (runs inside the bot) |
 | `KB_API_KEY` | Optional | This bot's knowledge base API key (`knowledge client create <name>`) | _Unset_ |
 | `KB_SPACE` | Optional | The knowledge base space proposals go to by default, e.g. `summer-of-making` | _Unset_ (the first space you can use) |
-| `KB_DISTILL` | Optional | Propose what resolved tickets taught to the knowledge base, for admins to review. Needs the `ingest` grant and an AI key | `true` |
+| `KB_DISTILL` | Optional | Propose what resolved tickets taught to the knowledge base, for helpers to review. Needs the `ingest` grant and an AI key | `true` |
 | `AI_DISTILL_MODEL` | Optional | The model that turns a resolved thread into a question and answer | `anthropic/claude-haiku-5.5` |
 
 ## Custom program text
