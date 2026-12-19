@@ -7,6 +7,7 @@ from slack_sdk.models.messages.chunk import TaskUpdateChunk
 from slack_sdk.web.async_client import AsyncWebClient
 
 from nephthys.database.tables import AiResponse
+from nephthys.database.tables import BotMessage
 from nephthys.database.tables import Ticket
 from nephthys.utils import ai_help
 from nephthys.utils.ai import ai_available
@@ -94,6 +95,7 @@ async def ask_ai(
             response=f"{DISCLAIMER}\n\n{text}",
             model=env.ai_help_model,
         ).save()
+        await BotMessage(channel_id=channel, ts=stream.ts, ticket=ticket.id).save()
     except Exception:
         _running.discard(thread_ts)
         logging.exception(f"AI help failed for thread_ts={thread_ts}")

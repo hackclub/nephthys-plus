@@ -372,7 +372,9 @@ def test_thread_workflow_only_allows_helpers(responses, monkeypatch, is_helper):
 @pytest.mark.parametrize("save_fails", [False, True])
 def test_ai_answer_is_saved_before_publishing(responses, monkeypatch, save_fails):
     ticket = SimpleNamespace(
-        opened_by=SimpleNamespace(slack_id="U_OP"), description="Original question"
+        id=1,
+        opened_by=SimpleNamespace(slack_id="U_OP"),
+        description="Original question",
     )
     query = MagicMock()
     query.where.return_value.first = AsyncMock(return_value=ticket)
@@ -413,4 +415,5 @@ def test_ai_answer_is_saved_before_publishing(responses, monkeypatch, save_fails
         )
         is not save_fails
     )
+    assert bool(BotMessage.objects().run_sync()) is not save_fails
     assert not ai._running
