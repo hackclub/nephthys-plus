@@ -169,3 +169,22 @@ def test_rich_text_fields_keep_mentions():
         "type": "channel",
         "channel_id": "C1",
     }
+
+
+def test_approved_proposal_can_be_edited_or_deleted():
+    done = PROPOSAL | {"status": "approved", "result_entry_id": 3}
+    blocks = views.proposal_blocks(done, review_buttons=False)
+    actions = [b for b in blocks if b["type"] == "actions"][0]["elements"]
+    assert [a["action_id"] for a in actions] == ["kb-entry-edit", "kb-entry-delete"]
+    removed = views.proposal_blocks(done | {"kind": "archive"}, review_buttons=False)
+    assert not [b for b in removed if b["type"] == "actions"]
+
+
+def test_entry_modal_edits_or_confirms_deletion():
+    entry = {"id": 3, "space": "help", "question": "Q", "answer": "A"}
+    edit = views.entry_modal(entry, "help:7", delete=False)
+    assert edit["callback_id"] == "kb-entry-save"
+    assert [b["block_id"] for b in edit["blocks"] if b["type"] == "input"]
+    delete = views.entry_modal(entry, "help:7", delete=True)
+    assert delete["callback_id"] == "kb-entry-delete-confirm"
+    assert not [b for b in delete["blocks"] if b["type"] == "input"]

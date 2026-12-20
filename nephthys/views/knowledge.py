@@ -207,6 +207,17 @@ def proposal_blocks(
         if proposal.get("review_note"):
             line += f"\n{quote(proposal['review_note'])}"
         blocks.append(_section(line))
+        if status == "approved" and kind != "archive":
+            value = proposal_value(proposal)
+            blocks.append(
+                {
+                    "type": "actions",
+                    "elements": [
+                        _button(":pencil2: Edit", "kb-entry-edit", value),
+                        _button(":wastebasket: Delete", "kb-entry-delete", value),
+                    ],
+                }
+            )
         return blocks
 
     value = proposal_value(proposal)
@@ -391,6 +402,27 @@ def propose_modal(
         callback_id="kb-propose",
         submit="Send for review",
         private_metadata=json.dumps(metadata),
+    )
+
+
+def entry_modal(entry: dict[str, Any], value: str, *, delete: bool) -> dict:
+    """Reviewers change or remove an approved entry without another review."""
+    if delete:
+        blocks = [_section(f"*Delete this entry?*\n{quote(entry['question'])}")]
+    else:
+        blocks = entry_fields(
+            question=entry["question"],
+            answer=entry["answer"],
+            url=entry.get("url"),
+            visibility=entry.get("visibility") or "public",
+        )
+    blocks.append(_context(f"Entry ID {entry['id']} in `{esc(entry['space'])}`"))
+    return _modal(
+        "Delete entry" if delete else "Edit entry",
+        blocks,
+        callback_id="kb-entry-delete-confirm" if delete else "kb-entry-save",
+        submit="Delete" if delete else "Save",
+        private_metadata=value,
     )
 
 

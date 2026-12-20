@@ -142,6 +142,21 @@ async def get_entry(slack_id: str, space: str, entry_id: int) -> dict:
     )
 
 
+async def update_entry(
+    slack_id: str, space: str, entry_id: int, changes: dict[str, Any]
+) -> dict:
+    return await request(
+        "PATCH",
+        f"/v1/spaces/{space}/entries/{entry_id}",
+        slack_id=slack_id,
+        json=changes,
+    )
+
+
+async def delete_entry(slack_id: str, space: str, entry_id: int) -> None:
+    await request("DELETE", f"/v1/spaces/{space}/entries/{entry_id}", slack_id=slack_id)
+
+
 async def propose(slack_id: str, space: str, proposal: dict[str, Any]) -> dict:
     # A helper proposing something close to an existing entry should still be
     # able to; the reviewer decides

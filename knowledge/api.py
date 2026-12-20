@@ -501,9 +501,16 @@ async def create_entry(req: Request):
     return ok(entry_json(await _entry(space, entry_id), space.slug), 201)
 
 
+async def _editor(caller: Caller, slug: str) -> SpaceAccess:
+    try:
+        return await require(caller, slug, "write")
+    except ApiError:
+        return await require(caller, slug, "review")
+
+
 async def patch_entry(req: Request):
     caller = await authenticate(req)
-    space = await require(caller, req.path_params["space"], "write")
+    space = await _editor(caller, req.path_params["space"])
     row = await proposals.editable_entry(space.id, req.path_params["id"])
     data: EntryPatch = await body(req, EntryPatch)
     changes = data.model_dump(exclude_unset=True)
@@ -518,7 +525,7 @@ async def patch_entry(req: Request):
 
 async def delete_entry(req: Request):
     caller = await authenticate(req)
-    space = await require(caller, req.path_params["space"], "write")
+    space = await _editor(caller, req.path_params["space"])
     row = await proposals.editable_entry(space.id, req.path_params["id"])
     _check_visibility(space, row, None)
     await store.archive_entry(caller.actor, row)

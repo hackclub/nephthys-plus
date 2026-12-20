@@ -272,6 +272,126 @@ async def withdraw_callback(
     await _after_review(client, user_id, proposal)
 
 
+# --- approved entries --------------------------------------------------------
+
+
+async def _approved_entry(user_id: str, value: str) -> tuple[dict, dict]:
+    space, proposal_id = views.parse_value(value)
+    proposal = await kb.get_proposal(user_id, space, proposal_id)
+    entry_id = proposal.get("result_entry_id")
+    if not entry_id:
+        raise KBError(404, "entry_not_found")
+    entry = await kb.get_entry(user_id, space, entry_id)
+    if entry.get("status") == "archived":
+        raise KBError(409, "entry_archived", "This entry has been deleted")
+    return proposal, entry
+
+
+async def _open_entry(
+    body: dict[str, Any], client: AsyncWebClient, *, delete: bool
+) -> None:
+    """Reviewers get the change itself, anyone else who can propose gets the
+    form to suggest it."""
+    user_id = body["user"]["id"]
+    value = body["actions"][0]["value"]
+    space, _ = views.parse_value(value)
+    try:
+        if await _can(user_id, space, "review"):
+            _, entry = await _approved_entry(user_id, value)
+            view = views.entry_modal(entry, value, delete=delete)
+        elif await _can(user_id, space, "propose"):
+            _, entry = await _approved_entry(user_id, value)
+            kind = "archive" if delete else "update"
+            view = views.propose_modal([space], space, kind=kind, entry=entry)
+        else:
+            raise KBError(403, "forbidden")
+    except KBError as e:
+        await tell(body, client, error_text(e))
+        return
+    await client.views_open(trigger_id=body["trigger_id"], view=view)
+
+
+async def entry_edit_callback(
+    ack: AsyncAck, body: dict[str, Any], client: AsyncWebClient
+):
+    await ack()
+    await _open_entry(body, client, delete=False)
+
+
+async def entry_delete_callback(
+    ack: AsyncAck, body: dict[str, Any], client: AsyncWebClient
+):
+    await ack()
+    await _open_entry(body, client, delete=True)
+
+
+async def _mark_card(proposal: dict[str, Any], note: str, *, deleted: bool) -> None:
+    existing = await (
+        KbProposalMessage.objects()
+        .where(
+            (KbProposalMessage.space == proposal["space"])
+            & (KbProposalMessage.proposal_id == proposal["id"])
+        )
+        .first()
+    )
+    if not existing:
+        return
+    blocks = views.proposal_blocks(proposal, review_buttons=False)
+    if deleted:
+        blocks = [b for b in blocks if b["type"] != "actions"]
+    blocks.append({"type": "section", "text": {"type": "mrkdwn", "text": note}})
+    try:
+        await env.slack_client.chat_update(
+            channel=existing.channel_id,
+            ts=existing.ts,
+            text=views.proposal_summary(proposal),
+            blocks=blocks,
+        )
+    except Exception:
+        logging.exception("Couldn't update the proposal message")
+
+
+async def entry_save_view(ack: AsyncAck, body: dict[str, Any], client: AsyncWebClient):
+    user_id = body["user"]["id"]
+    values = body["view"]["state"]["values"]
+    changes = {
+        field: views.form_value(values, field)
+        for field in ("question", "answer", "url", "visibility")
+    }
+    try:
+        proposal, entry = await _approved_entry(
+            user_id, body["view"]["private_metadata"]
+        )
+        entry = await kb.update_entry(user_id, proposal["space"], entry["id"], changes)
+    except KBError as e:
+        await ack(response_action="errors", errors={"question": error_text(e)})
+        return
+    await ack()
+    await _mark_card(
+        proposal,
+        f":pencil2: Edited by <@{user_id}>. Now reads:\n"
+        f"{views.quote(entry['question'])}\n{views.quote(entry['answer'], 1500)}",
+        deleted=False,
+    )
+
+
+async def entry_delete_view(
+    ack: AsyncAck, body: dict[str, Any], client: AsyncWebClient
+):
+    user_id = body["user"]["id"]
+    try:
+        proposal, entry = await _approved_entry(
+            user_id, body["view"]["private_metadata"]
+        )
+        await kb.delete_entry(user_id, proposal["space"], entry["id"])
+    except KBError as e:
+        await tell(body, client, error_text(e))
+        await ack()
+        return
+    await ack()
+    await _mark_card(proposal, f":wastebasket: Deleted by <@{user_id}>", deleted=True)
+
+
 # --- proposing --------------------------------------------------------------
 
 

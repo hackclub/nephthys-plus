@@ -258,8 +258,8 @@ Internal entries only appear when the caller may see them in that space.
 | `GET /v1/spaces/{space}/entries?status=approved&limit=50&after=<id>` | read | Paged by id; `next` is the `after` for the next page |
 | `GET /v1/spaces/{space}/entries/{id}` | read | |
 | `POST /v1/spaces/{space}/entries` | write | `{question, answer, url?, visibility?, valid_until?}`. Returns 409 `duplicate` if a near-identical entry exists, unless `?allow_duplicate=true` |
-| `PATCH /v1/spaces/{space}/entries/{id}` | write | Any of `question, answer, url, visibility, valid_until` |
-| `DELETE /v1/spaces/{space}/entries/{id}` | write | Archives it |
+| `PATCH /v1/spaces/{space}/entries/{id}` | write or review | Any of `question, answer, url, visibility, valid_until` |
+| `DELETE /v1/spaces/{space}/entries/{id}` | write or review | Archives it |
 | `POST /v1/spaces/{space}/entries/{id}/feedback` | read | `{helpful: bool}`, after a bot showed the entry to someone |
 
 Entries that came from a source can't be edited or deleted here (409
