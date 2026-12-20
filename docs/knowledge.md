@@ -107,7 +107,7 @@ It uses the same image and dependencies as Nephthys.
 | `KB_PORT` | 3100 (3000 in Docker) | |
 | `KB_EMBEDDINGS` | `true` | `false` turns semantic search off and uses full-text search only |
 | `AI_API_KEY`, `AI_BASE_URL` | Hack Club AI | Where embeddings come from. Without a key, search is full-text only |
-| `KB_EMBED_MODEL` | `baai/bge-base-en-v1.5` | Entries are re-embedded in the background after a change |
+| `KB_EMBED_MODEL` | `qwen/qwen3-embedding-8b` | Entries are re-embedded in the background after a change |
 | `KB_DUPLICATE_SIMILARITY` | 0.92 | A new entry or proposal whose question is at least this similar to an existing entry's question is refused (answers aren't compared, so a reworded question with a different answer still counts) |
 
 Locally:

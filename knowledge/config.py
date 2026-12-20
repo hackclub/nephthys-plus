@@ -22,7 +22,7 @@ ENVIRONMENT = os.environ.get("KB_ENVIRONMENT") or os.environ.get(
 
 # Semantic search. Off, or without an AI key, means full-text search only
 EMBEDDINGS = _flag("KB_EMBEDDINGS", True)
-EMBED_MODEL = os.environ.get("KB_EMBED_MODEL", "baai/bge-base-en-v1.5")
+EMBED_MODEL = os.environ.get("KB_EMBED_MODEL", "qwen/qwen3-embedding-8b")
 AI_API_KEY = os.environ.get("AI_API_KEY") or os.environ.get("HACK_CLUB_AI_API_KEY")
 AI_BASE_URL = (
     os.environ.get("AI_BASE_URL")
