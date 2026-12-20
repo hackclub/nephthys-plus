@@ -45,6 +45,7 @@ from nephthys.utils.stats import format_wait
 from nephthys.utils.ticket_methods import delete_and_clean_up_ticket
 from nephthys.utils.ticket_methods import reply_to_ticket
 from nephthys.utils.ticket_methods import ThreadGoneError
+from nephthys.utils.title import clean_title
 
 # Message subtypes that should be handled by on_message (messages with no subtype are always handled)
 ALLOWED_SUBTYPES = ["file_share", "me_message", "thread_broadcast"]
@@ -668,7 +669,9 @@ async def generate_ticket_title(
         AI_TOKENS.labels(task="ticket_title", type="input", model=model).inc(input)
         AI_TOKENS.labels(task="ticket_title", type="output", model=model).inc(output)
 
-    title = response.choices[0].message.content.strip()
+    title = clean_title(response.choices[0].message.content)
+    if not title:
+        return None
     # Capitalise first letter
     title = title[0].upper() + title[1:] if len(title) > 1 else title.upper()
     return title

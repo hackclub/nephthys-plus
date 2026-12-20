@@ -6,6 +6,7 @@ from starlette.responses import JSONResponse
 from nephthys.api.auth import authenticate_request
 from nephthys.database.tables import TeamTag
 from nephthys.database.tables import Ticket
+from nephthys.utils.title import clean_title
 
 
 def user_to_json(user: dict[str, Any]) -> dict | None:
@@ -26,7 +27,7 @@ def ticket_to_json(ticket: dict[str, Any], include_description: bool = False) ->
     # I hate using dicts here because we get no type hinting :fear:
     json = {
         "id": ticket["id"],
-        "title": ticket["title"] or "No title provided by AI.",
+        "title": clean_title(ticket["title"]) or "No title provided by AI.",
         "status": ticket["status"],
         "opened_by": user_to_json(ticket["openedById"]),
         "closed_by": user_to_json(ticket["closedById"]),
