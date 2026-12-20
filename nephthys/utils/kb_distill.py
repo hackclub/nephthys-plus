@@ -61,6 +61,13 @@ on our end")
 didn't work
 - it's chatter, a test, or a question about something that has since changed \
 and the thread says so
+- the answer is only true for now and will likely be wrong soon (an outage, a \
+delay, current stock, a queue, a one-off event)
+
+Only keep answers that are unlikely to change. If a lasting answer has a part \
+that is likely to change (dates, deadlines, limits, prices, whether something \
+is open or available, a program's rules), say in the answer that this part may \
+change and where to check, if the thread says where.
 
 If it does, write it up as a knowledge base entry:
 - question: how a typical person would ask it, general and short (one \
