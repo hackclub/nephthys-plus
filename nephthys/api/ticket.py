@@ -3,9 +3,10 @@ from typing import Any
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from nephthys.api.auth import authenticate_request
+from nephthys.api.auth import authenticate_user
 from nephthys.database.tables import TeamTag
 from nephthys.database.tables import Ticket
+from nephthys.database.tables import TicketNote
 
 
 def user_to_json(user: dict[str, Any]) -> dict | None:
@@ -19,6 +20,18 @@ def user_to_json(user: dict[str, Any]) -> dict | None:
         "id": user["id"],
         "username": user["username"],
     }
+
+
+def note_to_json(note: dict[str, Any], ticket_id: int | None = None) -> dict:
+    json = {
+        "id": note["id"],
+        "author": user_to_json(note["authorId"]),
+        "text": note["text"],
+        "created_at": note["createdAt"].isoformat(),
+    }
+    if ticket_id is not None:
+        json["ticket_id"] = ticket_id
+    return json
 
 
 def ticket_to_json(ticket: dict[str, Any], include_description: bool = False) -> dict:
@@ -46,7 +59,8 @@ def ticket_to_json(ticket: dict[str, Any], include_description: bool = False) ->
 
 
 async def ticket_info(req: Request):
-    include_description = await authenticate_request(req)
+    user = await authenticate_user(req)
+    include_description = user is not None
 
     try:
         ticket_id = int(req.query_params["id"])
@@ -71,4 +85,18 @@ async def ticket_info(req: Request):
 
     if not ticket:
         return JSONResponse({"error": "ticket_not_found"}, status_code=404)
-    return JSONResponse(ticket_to_json(ticket, include_description=include_description))
+    result = ticket_to_json(ticket, include_description=include_description)
+    if include_description:
+        notes = (
+            await TicketNote.select(
+                TicketNote.id,
+                TicketNote.text,
+                TicketNote.created_at,
+                *TicketNote.author._.all_columns(),
+            )
+            .output(nested=True)
+            .where(TicketNote.ticket == ticket_id)
+            .order_by(TicketNote.created_at)
+        )
+        result["notes"] = [note_to_json(n, ticket_id=ticket_id) for n in notes]
+    return JSONResponse(result)

@@ -27,6 +27,9 @@ from nephthys.api.stats import stats
 from nephthys.api.stats_range import stats_range
 from nephthys.api.stats_v2 import stats_v2
 from nephthys.api.ticket import ticket_info
+from nephthys.api.ticket_notes import create_note
+from nephthys.api.ticket_notes import delete_note
+from nephthys.api.ticket_notes import notes_list
 from nephthys.api.tickets import tickets_list
 from nephthys.api.user import user_stats
 from nephthys.utils.env import env
@@ -121,6 +124,9 @@ app = Starlette(
         Route(path="/api/user", endpoint=user_stats, methods=["GET"]),
         Route(path="/api/tickets", endpoint=tickets_list, methods=["GET"]),
         Route(path="/api/ticket", endpoint=ticket_info, methods=["GET"]),
+        Route(path="/api/ticket/notes", endpoint=notes_list, methods=["GET"]),
+        Route(path="/api/ticket/notes", endpoint=create_note, methods=["POST"]),
+        Route(path="/api/ticket/notes", endpoint=delete_note, methods=["DELETE"]),
         Route(path="/health", endpoint=health, methods=["GET"]),
         Route(path="/kb/webhook", endpoint=kb_webhook, methods=["POST"]),
         Route(path="/metrics", endpoint=metrics, methods=["GET"]),

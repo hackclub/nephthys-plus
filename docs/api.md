@@ -87,6 +87,18 @@ Parameters available are:
 - `?status=` - filter by ticket status, can be `open`, `closed`, or `in_progress`
 - `?since=` or `?after=` - filter for tickets created after a certain date/time, in ISO 8601 format (e.g. `2026-01-01`)
 - `?until=` or `?before=` - filter for tickets created before a certain date/time, in ISO 8601 format (e.g. `2026-01-31T12:00:00`)
+- `?q=` - search ticket titles and descriptions (case-insensitive)
+- `?tag=` - filter by team tag name; repeat the parameter or comma-separate values to require several tags
+- `?category=` - filter by category tag slug (e.g. `identity`)
+- `?assigned_to=` - filter by the assignee's Slack ID, or `none` for unassigned tickets
+- `?opened_by=` - filter by the ticket opener's Slack ID
+- `?sort=` - `created_at` (default), `last_msg_at`, `closed_at`, or `assigned_at`
+- `?order=` - `asc` (default) or `desc`
+- `?limit=` and `?offset=` - paginate results. `limit` must be between 1 and 1000
+
+A request must narrow the results somehow: pass `?since=`/`?until=`, `?status=open`/`?status=in_progress`, or one of the search/filter parameters above. Without that the endpoint responds with `400` to avoid returning every closed ticket at once.
+
+The total number of tickets matching the filters (ignoring `limit` and `offset`) is returned in the `X-Total-Count` response header.
 
 The `description` field is not included by default, as it is Slack message content protected by the
 [Fire Department's scraping policy](https://news.hackclub.com/news/scraping-use-policy/).
@@ -134,6 +146,43 @@ Returns a single ticket! See above for details on the ticket object returned.
 Required parameter:
 
 - `?id=` - the ID of the ticket to return
+
+When authenticated with an API key, the response also includes a `notes` array of the internal helper notes on that ticket (see `/api/ticket/notes` below).
+
+### `/api/ticket/notes`
+
+Internal helper notes on a ticket. They are stored in the database and never posted to Slack. Every request on this route requires a valid API key.
+
+`GET /api/ticket/notes?ticket_id=<TICKET_ID>`
+
+Returns the notes for a ticket, oldest first.
+
+`POST /api/ticket/notes`
+
+Creates a note attributed to the user who owns the API key. The body is JSON:
+
+```json
+{ "ticket_id": 123, "text": "Checked their account, waiting on ID verification." }
+```
+
+`text` is trimmed and must be 1 to 10000 characters long. Responds with `201` and the created note.
+
+`DELETE /api/ticket/notes?id=<NOTE_ID>`
+
+Deletes a note. Only the note's author or an admin can delete it; anyone else gets `403`.
+
+A note object looks like this:
+
+```ts
+interface TicketNote {
+  id: number
+  ticket_id: number
+  author: User | null
+  text: string
+  // ISO 8601 timestamp
+  created_at: string
+}
+```
 
 ## Authentication
 
