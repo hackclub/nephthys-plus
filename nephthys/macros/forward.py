@@ -19,6 +19,8 @@ from nephthys.utils.ticket_methods import reply_to_ticket
 FORWARD_EVENT_TYPE = "nephthys_plus_forward"
 FORWARD_REPLY_EVENT_TYPE = "nephthys_plus_forward_reply"
 CHANNEL_PATTERN = re.compile(r"^\?forward\s+<#([A-Z0-9]+)>$")
+# The file types Slack can show in an image block
+SLACK_FILE_IMAGE_TYPES = {"png", "jpg", "jpeg", "gif"}
 
 
 def parse_forward_target(text: str) -> str | None:
@@ -33,6 +35,33 @@ def is_current_bot(
         (bot_user_id and message.get("user") == bot_user_id)
         or (bot_id and message.get("bot_id") == bot_id)
     )
+
+
+def forwarded_content(message: dict[str, Any]) -> tuple[str, list[dict] | None]:
+    """Text and blocks for a copy of a message, with its uploaded images.
+
+    Uploaded images live in the message's files, not its blocks, so they are
+    added as image blocks that point at the original files.
+    """
+    text = message.get("text") or ""
+    blocks = message.get("blocks")
+    images = [
+        {
+            "type": "image",
+            "slack_file": {"id": file["id"]},
+            "alt_text": file.get("name") or "image",
+        }
+        for file in message.get("files") or []
+        if file.get("id")
+        and file.get("mode") in (None, "hosted")
+        and file.get("filetype") in SLACK_FILE_IMAGE_TYPES
+    ]
+    if not images:
+        return text or " ", blocks
+    if not blocks and text:
+        # Slack shows blocks instead of text, so keep the text visible
+        blocks = [{"type": "section", "text": {"type": "mrkdwn", "text": text[:3000]}}]
+    return text or "Image", [*(blocks or []), *images]
 
 
 async def send_forward_error(ticket: Ticket, helper: User, message: str) -> None:
@@ -77,11 +106,12 @@ async def copy_forwarded_replies(
         if not author_id:
             continue
         username, icon_url = await get_message_identity(message)
+        text, blocks = forwarded_content(message)
         await client.chat_postMessage(
             channel=destination_channel,
             thread_ts=destination_ts,
-            text=message.get("text") or " ",
-            blocks=message.get("blocks"),
+            text=text,
+            blocks=blocks,
             username=username,
             icon_url=icon_url,
             metadata={
@@ -121,8 +151,11 @@ class Forward(Macro):
                 (message for message in messages if message.get("ts") == ticket.msg_ts),
                 None,
             )
-            if not source_message or not source_message.get("text"):
+            if not source_message or not (
+                source_message.get("text") or source_message.get("files")
+            ):
                 raise ValueError("The original ticket message could not be found")
+            source_text, source_blocks = forwarded_content(source_message)
 
             source_user_id = ticket.opened_by.slack_id
             source_profile = await get_user_profile(source_user_id)
@@ -135,8 +168,8 @@ class Forward(Macro):
             }
             destination_message = await client.chat_postMessage(
                 channel=destination_channel,
-                text=source_message["text"],
-                blocks=source_message.get("blocks"),
+                text=source_text,
+                blocks=source_blocks,
                 username=source_profile.display_name(),
                 icon_url=source_profile.profile_pic_512x(),
                 metadata=forward_metadata,
