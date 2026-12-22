@@ -80,10 +80,33 @@ async def refresh_home(client: AsyncWebClient, user_id: str) -> None:
 # --- approval channel messages ---------------------------------------------------
 
 
+async def as_applied(proposal: dict[str, Any]) -> dict[str, Any]:
+    """An approved proposal with the entry's current text, so edits made when
+    approving or afterwards show instead of what was first proposed."""
+    entry_id = proposal.get("result_entry_id")
+    if (
+        proposal["status"] != "approved"
+        or proposal["kind"] == "archive"
+        or not entry_id
+    ):
+        return proposal
+    try:
+        entry = await kb.request(
+            "GET", f"/v1/spaces/{proposal['space']}/entries/{entry_id}"
+        )
+    except KBError:
+        return proposal
+    return {
+        **proposal,
+        **{f: entry[f] for f in ("question", "answer", "url", "visibility")},
+    }
+
+
 async def show_proposal(proposal: dict[str, Any]) -> None:
     """Posts the proposal to the approval channel, or updates the message already
     there. Pending ones get review buttons; handled ones show the outcome."""
     client = env.slack_client
+    proposal = await as_applied(proposal)
     blocks = views.proposal_blocks(
         proposal, review_buttons=proposal["status"] == "pending"
     )
@@ -336,6 +359,8 @@ async def _mark_card(proposal: dict[str, Any], note: str, *, deleted: bool) -> N
     )
     if not existing:
         return
+    if not deleted:
+        proposal = await as_applied(proposal)
     blocks = views.proposal_blocks(proposal, review_buttons=False)
     if deleted:
         blocks = [b for b in blocks if b["type"] != "actions"]
@@ -369,8 +394,7 @@ async def entry_save_view(ack: AsyncAck, body: dict[str, Any], client: AsyncWebC
     await ack()
     await _mark_card(
         proposal,
-        f":pencil2: Edited by <@{user_id}>. Now reads:\n"
-        f"{views.quote(entry['question'])}\n{views.quote(entry['answer'], 1500)}",
+        f":pencil2: Edited by <@{user_id}>",
         deleted=False,
     )
 
