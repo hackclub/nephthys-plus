@@ -69,12 +69,16 @@ that is likely to change (dates, deadlines, limits, prices, whether something \
 is open or available, a program's rules), say in the answer that this part may \
 change and where to check, if the thread says where.
 
-If it does, write it up as a knowledge base entry:
-- question: how a typical person would ask it, general and short (one \
-sentence, no names, no details only this poster has)
-- answer: what helpers said, as clear standalone instructions. Use only what \
-is in the thread; never add facts, links or steps that aren't there. Keep \
-links that were given. No names, usernames, emails or other personal details. \
+If it does, first generalise it. Replace this poster's specifics (their \
+project, device, amounts, dates, usernames, order) with the general case the \
+helpers' answer covers, as long as the thread shows the answer holds in \
+general. If it only holds for their specifics, it is not reusable. Then write \
+it up as a knowledge base entry:
+- question: how anyone in the same situation would ask it, general and short \
+(one sentence, no names, no details only this poster has)
+- answer: what helpers said, as clear standalone instructions for any such \
+person, not a reply to this poster. Use only what is in the thread; never add \
+facts, links or steps that aren't there. Keep links that were given. No names, usernames, emails or other personal details. \
 Plain text, short paragraphs or a short list, at most 1200 characters.
 
 Prefer what helpers said over community members when they disagree.
