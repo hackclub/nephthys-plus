@@ -37,6 +37,7 @@ These should always be configured.
 | `KB_API_KEY` | Optional | This bot's knowledge base API key (`knowledge client create <name>`) | _Unset_ |
 | `KB_SPACE` | Optional | The knowledge base space proposals go to by default, e.g. `summer-of-making` | _Unset_ (the first space you can use) |
 | `KB_DISTILL` | Optional | Propose what resolved tickets taught to the knowledge base, for helpers to review. Needs the `ingest` grant and an AI key | `true` |
+| `KB_SUGGEST` | Optional | Match new tickets against the knowledge base. `false` matches against the FAQ canvas only, while the knowledge base keeps running for other clients | `true` |
 | `AI_DISTILL_MODEL` | Optional | The model that turns a resolved thread into a question and answer | `anthropic/claude-haiku-5.5` |
 
 ## Custom program text

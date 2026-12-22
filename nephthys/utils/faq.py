@@ -339,7 +339,7 @@ async def kb_candidates(text: str) -> list[FaqEntry] | None:
     from. Only public ones: a nudge is posted where anyone can read it. None
     if the knowledge base is off, unreachable or empty, so the canvas is used
     instead."""
-    if not kb.enabled():
+    if not kb.enabled() or not env.kb_suggest:
         return None
     space = env.kb_space
     try:

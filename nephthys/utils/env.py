@@ -217,6 +217,7 @@ class Environment:
         # Turn resolved tickets into proposals for admins to review. Needs the
         # ingest grant on the space, and an AI key
         self.kb_distill = get_environ_bool("KB_DISTILL", default=True)
+        self.kb_suggest = get_environ_bool("KB_SUGGEST", default=True)
         self.ai_distill_model = os.environ.get(
             "AI_DISTILL_MODEL", "anthropic/claude-haiku-5.5"
         )
