@@ -135,6 +135,37 @@ Required parameter:
 
 - `?id=` - the ID of the ticket to return
 
+### `/api/ticket?ts=<MESSAGE_TS>`
+
+Same as above, but looks the ticket up by its Slack message ts (what `POST /api/tickets` returns).
+
+### Raising tickets from your own website
+
+These routes need an API key (see [Authentication](#authentication)). Tickets are raised as the
+key's owner, and a key can only read and reply to tickets its owner opened. The
+`nephthys-sdk` package wraps them and adds a browser widget.
+
+- `POST /api/tickets` with `{"text": "...", "name": "Orpheus"}` posts the question to the help channel
+  as `Orpheus via <key owner>` and responds `201 {"ts": "..."}`. Nephthys makes the ticket from that
+  message like any other, so `/api/ticket?ts=` may 404 for a few seconds. `name` is optional.
+  `<`, `>` and `&` are escaped, so visitors can't ping the channel.
+- `GET /api/tickets?mine=true` lists the tickets the key's owner opened (other filters still work).
+- `GET /api/ticket/messages?ts=<ts>` returns the Slack thread:
+
+```ts
+interface Message {
+  ts: string
+  text: string // Slack mrkdwn
+  user: string | null // Slack ID; null for Nephthys's own messages
+  name: string | null // custom name on bot-posted messages
+  from_author: boolean // sent by the ticket author (or for them, from a website)
+  bot: boolean
+}
+```
+
+- `POST /api/ticket/messages?ts=<ts>` with `{"text": "...", "name": "..."}` replies in the thread for the
+  ticket author. Nephthys counts it as the author's message.
+
 ## Authentication
 
 Some routes accept optional authentication with an API key. This should

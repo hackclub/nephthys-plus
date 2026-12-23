@@ -5,6 +5,7 @@ from hmac import compare_digest
 from starlette.requests import Request
 
 from nephthys.database.tables import APIKey
+from nephthys.database.tables import User
 
 
 class InvalidAPIKeyError(Exception):
@@ -38,17 +39,22 @@ async def find_api_key(api_key: str) -> APIKey | None:
     return key
 
 
-async def authenticate_request(req: Request) -> bool:
-    """Checks a request's optional API key.
+async def api_key_owner(req: Request) -> User | None:
+    """Returns the user whose API key the request carries.
 
-    Returns whether the request may see sensitive fields (ticket
-    descriptions). Requests without an API key are served anonymously, and
-    requests with an invalid API key raise InvalidAPIKeyError.
+    Requests without an API key get None, and requests with an invalid API
+    key raise InvalidAPIKeyError.
     """
     api_key = extract_api_key(req)
     if api_key is None:
-        return False
-    if not api_key or await find_api_key(api_key) is None:
+        return None
+    key = await find_api_key(api_key) if api_key else None
+    if key is None:
         logging.info(f"Rejected API request with invalid API key path={req.url.path}")
         raise InvalidAPIKeyError()
-    return True
+    return await User.objects().where(User.id == key.user).first()
+
+
+async def authenticate_request(req: Request) -> bool:
+    """Whether the request may see sensitive fields (ticket descriptions)."""
+    return await api_key_owner(req) is not None

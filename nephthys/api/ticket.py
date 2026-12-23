@@ -49,12 +49,16 @@ def ticket_to_json(ticket: dict[str, Any], include_description: bool = False) ->
 async def ticket_info(req: Request):
     include_description = await authenticate_request(req)
 
-    try:
-        ticket_id = int(req.query_params["id"])
-    except KeyError:
-        return JSONResponse({"error": "missing_ticket_id"}, status_code=400)
-    except ValueError:
-        return JSONResponse({"error": "invalid_ticket_id"}, status_code=400)
+    ts = req.query_params.get("ts")
+    if ts:
+        which = Ticket.msg_ts == ts
+    else:
+        try:
+            which = Ticket.id == int(req.query_params["id"])
+        except KeyError:
+            return JSONResponse({"error": "missing_ticket_id"}, status_code=400)
+        except ValueError:
+            return JSONResponse({"error": "invalid_ticket_id"}, status_code=400)
     ticket = (
         await Ticket.select(
             *Ticket.all_columns(),
@@ -66,7 +70,7 @@ async def ticket_info(req: Request):
             Ticket.team_tags(TeamTag.name),
         )
         .output(nested=True)
-        .where(Ticket.id == ticket_id)
+        .where(which)
         .first()
     )
 

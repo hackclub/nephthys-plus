@@ -3,7 +3,7 @@ from datetime import datetime
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from nephthys.api.auth import authenticate_request
+from nephthys.api.auth import api_key_owner
 from nephthys.api.ticket import ticket_to_json
 from nephthys.database.enums import TicketStatus
 from nephthys.database.tables import TeamTag
@@ -11,7 +11,11 @@ from nephthys.database.tables import Ticket
 
 
 async def tickets_list(req: Request):
-    include_description = await authenticate_request(req)
+    owner = await api_key_owner(req)
+    include_description = owner is not None
+    mine = req.query_params.get("mine") == "true"
+    if mine and owner is None:
+        return JSONResponse({"error": "api_key_required"}, status_code=401)
 
     filter_status = req.query_params.get("status")
     if filter_status:
@@ -41,7 +45,8 @@ async def tickets_list(req: Request):
             return JSONResponse({"error": msg}, status_code=400)
 
     if (
-        (not filter_status or filter_status == TicketStatus.CLOSED)
+        not mine
+        and (not filter_status or filter_status == TicketStatus.CLOSED)
         and not filter_created_after
         and not filter_created_before
     ):
@@ -62,6 +67,8 @@ async def tickets_list(req: Request):
         Ticket.team_tags(TeamTag.name),
     ).output(nested=True)
 
+    if mine and owner:
+        query = query.where(Ticket.opened_by == owner.id)
     if filter_status:
         query = query.where(Ticket.status == filter_status)
     if filter_created_after:

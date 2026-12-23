@@ -520,7 +520,7 @@ async def send_user_facing_message(
     return msg
 
 
-def get_forwarded_ticket_user(event: dict[str, Any]) -> str | None:
+def metadata_payload(event: dict[str, Any], event_type: str) -> dict | None:
     metadata = event.get("metadata")
     if not metadata:
         message = event.get("message")
@@ -528,12 +528,24 @@ def get_forwarded_ticket_user(event: dict[str, Any]) -> str | None:
             metadata = message.get("metadata")
     if not isinstance(metadata, dict):
         return None
-    if metadata.get("event_type") != "nephthys_plus_forward":
+    if metadata.get("event_type") != event_type:
         return None
     payload = metadata.get("event_payload")
-    if not isinstance(payload, dict) or payload.get("ticket") is not True:
+    return payload if isinstance(payload, dict) else None
+
+
+def get_forwarded_ticket_user(event: dict[str, Any]) -> str | None:
+    payload = metadata_payload(event, "nephthys_plus_forward")
+    if not payload or payload.get("ticket") is not True:
         return None
     source_user_id = payload.get("source_user_id")
+    return source_user_id if isinstance(source_user_id, str) else None
+
+
+def get_web_reply_user(event: dict[str, Any]) -> str | None:
+    """The ticket author a website reply was sent for (see api/web_tickets.py)"""
+    payload = metadata_payload(event, "nephthys_plus_web_reply")
+    source_user_id = (payload or {}).get("source_user_id")
     return source_user_id if isinstance(source_user_id, str) else None
 
 
@@ -574,6 +586,10 @@ async def on_message(event: dict[str, Any], client: AsyncWebClient):
         db_user = await User.objects().where(User.slack_id == forwarded_user_id).first()
         await handle_new_question(forwarded_event, client, db_user)
         return
+
+    web_reply_user_id = get_web_reply_user(event)
+    if web_reply_user_id:
+        event = {**event, "user": web_reply_user_id}
 
     if event.get("subtype") == "slackbot_response":
         await delete_slackbot_response(event)

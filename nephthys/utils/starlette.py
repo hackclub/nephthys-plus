@@ -29,6 +29,8 @@ from nephthys.api.stats_v2 import stats_v2
 from nephthys.api.ticket import ticket_info
 from nephthys.api.tickets import tickets_list
 from nephthys.api.user import user_stats
+from nephthys.api.web_tickets import create_ticket
+from nephthys.api.web_tickets import ticket_messages
 from nephthys.utils.env import env
 from nephthys.utils.env import STATIC_DIR
 from nephthys.utils.slack import app as slack_app
@@ -120,7 +122,13 @@ app = Starlette(
         Route(path="/api/stats_v2", endpoint=stats_v2, methods=["GET"]),
         Route(path="/api/user", endpoint=user_stats, methods=["GET"]),
         Route(path="/api/tickets", endpoint=tickets_list, methods=["GET"]),
+        Route(path="/api/tickets", endpoint=create_ticket, methods=["POST"]),
         Route(path="/api/ticket", endpoint=ticket_info, methods=["GET"]),
+        Route(
+            path="/api/ticket/messages",
+            endpoint=ticket_messages,
+            methods=["GET", "POST"],
+        ),
         Route(path="/health", endpoint=health, methods=["GET"]),
         Route(path="/kb/webhook", endpoint=kb_webhook, methods=["POST"]),
         Route(path="/metrics", endpoint=metrics, methods=["GET"]),
