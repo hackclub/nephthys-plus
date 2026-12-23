@@ -154,3 +154,86 @@ def test_backfill_proposals_are_not_posted(monkeypatch, tmp_path):
     asyncio.run(actions.show_proposal({**BOT_PROPOSAL, "status": "approved"}))
     assert client.chat_postMessage.await_count == 2
     assert client.chat_update.await_count == 1
+
+
+def _distill_with(monkeypatch, entries, result):
+    sent = {}
+
+    class FakeTicket:
+        id = 0
+        opened_by = None
+
+        @staticmethod
+        def objects(*_):
+            async def first():
+                return SimpleNamespace(
+                    status=kb_distill.TicketStatus.CLOSED, description="How do I ship?"
+                )
+
+            return SimpleNamespace(where=lambda *_: SimpleNamespace(first=first))
+
+    async def read_thread(_):
+        return "thread"
+
+    async def similar_entries(_):
+        return entries
+
+    async def ask_ai(_, found):
+        assert found == entries
+        return result
+
+    async def propose(_, question, answer, backfill, entry_id):
+        sent.update(question=question, entry_id=entry_id)
+        return "proposed"
+
+    monkeypatch.setattr(kb_distill, "Ticket", FakeTicket)
+    monkeypatch.setattr(kb_distill, "read_thread", read_thread)
+    monkeypatch.setattr(kb_distill, "similar_entries", similar_entries)
+    monkeypatch.setattr(kb_distill, "ask_ai", ask_ai)
+    monkeypatch.setattr(kb_distill, "propose", propose)
+    return sent
+
+
+ENTRIES = [
+    {"id": 1, "origin": "conversation", "question": "Q1", "answer": "A1"},
+    {"id": 2, "origin": "doc", "question": "Q2", "answer": "A2"},
+]
+
+
+def test_distill_updates_an_editable_entry(monkeypatch):
+    update = {
+        "reusable": True,
+        "action": "update",
+        "entry_id": 1,
+        "question": "Q1",
+        "answer": "A1 and more",
+    }
+    sent = _distill_with(monkeypatch, ENTRIES, update)
+    assert asyncio.run(kb_distill.distill(1)) == "proposed"
+    assert sent["entry_id"] == 1
+
+
+def test_distill_never_updates_a_doc_entry_or_a_stranger(monkeypatch):
+    for entry_id in (2, 99, "1"):
+        update = {
+            "reusable": True,
+            "action": "update",
+            "entry_id": entry_id,
+            "question": "Q",
+            "answer": "A",
+        }
+        _distill_with(monkeypatch, ENTRIES, update)
+        assert asyncio.run(kb_distill.distill(1)) == "not reusable"
+
+
+def test_distill_creates_when_nothing_matches(monkeypatch):
+    create = {"reusable": True, "action": "create", "question": "Q", "answer": "A"}
+    sent = _distill_with(monkeypatch, ENTRIES, create)
+    assert asyncio.run(kb_distill.distill(1)) == "proposed"
+    assert sent["entry_id"] is None
+
+
+def test_existing_entries_say_which_can_be_edited():
+    text = kb_distill.entries_text(ENTRIES)
+    assert "[entry 1, can be edited]" in text
+    assert "[entry 2, cannot be edited]" in text

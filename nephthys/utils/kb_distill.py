@@ -31,6 +31,7 @@ MAX_MESSAGE_CHARS = 2000
 MAX_THREAD_CHARS = 20000
 MAX_QUESTION_CHARS = 300
 MAX_ANSWER_CHARS = 3000
+SIMILAR_ENTRIES = 5
 # A burst of closes (the stale-ticket sweep) shouldn't fire dozens of AI calls at once
 _limit = asyncio.Semaphore(2)
 _tasks: set[asyncio.Task] = set()
@@ -83,8 +84,21 @@ Plain text, short paragraphs or a short list, at most 1200 characters.
 
 Prefer what helpers said over community members when they disagree.
 
+You may also get existing entries, each with an id and whether it can be \
+edited. Every entry answers one question and no two entries answer the same \
+one. If the thread's answer belongs in an existing editable entry (the same \
+question, or the same topic), reply with an update: its id and the whole entry \
+rewritten to also cover what the thread adds, keeping what is still true in \
+it. If an existing entry, editable or not, already covers the answer fully, it \
+is not reusable. Only create a new entry when none covers the same question. \
+Keep one topic per entry: never mix unrelated questions in one answer, and \
+when a neighbouring entry could be confused with it, say in the answer what \
+it covers and what it doesn't.
+
 Reply with JSON only, no other text:
-{"reusable": true, "question": "...", "answer": "..."}
+{"reusable": true, "action": "create", "question": "...", "answer": "..."}
+or
+{"reusable": true, "action": "update", "entry_id": 123, "question": "...", "answer": "..."}
 or
 {"reusable": false, "reason": "..."}"""
 
@@ -203,7 +217,8 @@ async def distill(ticket_id: int, backfill: bool = False) -> str:
     thread = await read_thread(ticket)
     if thread is None:
         return "no answer"
-    result = await ask_ai(thread)
+    entries = await similar_entries(ticket)
+    result = await ask_ai(thread, entries)
     if result is None:
         return "ai failed"
     if not result.get("reusable"):
@@ -213,7 +228,40 @@ async def distill(ticket_id: int, backfill: bool = False) -> str:
     answer = clean(result.get("answer"), MAX_ANSWER_CHARS)
     if not question or not answer:
         return "ai failed"
-    return await propose(ticket, question, answer, backfill)
+    entry_id = None
+    if result.get("action") == "update":
+        entry_id = result.get("entry_id")
+        if entry_id not in {e["id"] for e in entries if is_editable(e)}:
+            return "not reusable"
+    return await propose(ticket, question, answer, backfill, entry_id)
+
+
+def is_editable(entry: dict[str, Any]) -> bool:
+    return entry.get("origin") == "conversation"
+
+
+async def similar_entries(ticket: Ticket) -> list[dict[str, Any]]:
+    try:
+        space = await kb.ingest_space()
+        if not space:
+            return []
+        return await kb.search(
+            None,
+            space,
+            f"{ticket.title or ''}\n{ticket.description}"[:4000],
+            k=SIMILAR_ENTRIES,
+        )
+    except kb.KBError as e:
+        logging.warning(f"Couldn't look for similar entries: {e}")
+        return []
+
+
+def entries_text(entries: list[dict[str, Any]]) -> str:
+    return "\n\n".join(
+        f"[entry {e['id']}, {'can be edited' if is_editable(e) else 'cannot be edited'}]\n"
+        f"Question: {e['question']}\nAnswer: {e['answer']}"
+        for e in entries
+    )
 
 
 def clean(value: Any, limit: int) -> str | None:
@@ -296,9 +344,13 @@ def clip(text: str) -> str:
     return text if len(text) <= MAX_MESSAGE_CHARS else text[:MAX_MESSAGE_CHARS] + "…"
 
 
-async def ask_ai(thread: str) -> dict[str, Any] | None:
+async def ask_ai(
+    thread: str, entries: list[dict[str, Any]] | None = None
+) -> dict[str, Any] | None:
     if ai_client is None:
         return None
+    if entries:
+        thread += "\n\nExisting entries:\n\n" + entries_text(entries)
     from nephthys.events.message_creation import AI_TOKENS
 
     model = env.ai_distill_model
@@ -342,7 +394,11 @@ def parse_json(content: str | None) -> dict[str, Any] | None:
 
 
 async def propose(
-    ticket: Ticket, question: str, answer: str, backfill: bool = False
+    ticket: Ticket,
+    question: str,
+    answer: str,
+    backfill: bool = False,
+    entry_id: int | None = None,
 ) -> str:
     try:
         space = await kb.ingest_space()
@@ -358,7 +414,8 @@ async def propose(
             "POST",
             f"/v1/spaces/{space}/proposals",
             json={
-                "kind": "create",
+                "kind": "create" if entry_id is None else "update",
+                "entry_id": entry_id,
                 "question": question,
                 "answer": answer,
                 "origin": "conversation",

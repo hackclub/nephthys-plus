@@ -547,18 +547,18 @@ async def entry_feedback(req: Request):
 async def create_proposal(req: Request):
     """People propose through a bot (KB-Acting-As, needs the propose
     permission). A bot may also propose on its own, say an answer it found in
-    a resolved support thread: that needs ingest, and only creates entries."""
+    a resolved support thread: that needs ingest, and only creates or updates entries."""
     caller = await authenticate(req)
     if caller.person is None:
         space = await require(caller, req.path_params["space"], "ingest")
     else:
         space = await require(caller, req.path_params["space"], "propose")
     data: ProposalIn = await body(req, ProposalIn)
-    if caller.person is None and data.kind != "create":
+    if caller.person is None and data.kind == "archive":
         raise ApiError(
             400,
             "person_required",
-            "Only people can propose changing or removing entries",
+            "Only people can propose removing entries",
         )
     _check_visibility(space, None, data.visibility)
     if data.kind == "create":
