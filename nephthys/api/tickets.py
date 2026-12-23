@@ -5,6 +5,7 @@ from starlette.responses import JSONResponse
 
 from nephthys.api.auth import api_key_owner
 from nephthys.api.ticket import ticket_to_json
+from nephthys.api.web_tickets import who_is_asking
 from nephthys.database.enums import TicketStatus
 from nephthys.database.tables import TeamTag
 from nephthys.database.tables import Ticket
@@ -14,8 +15,13 @@ async def tickets_list(req: Request):
     owner = await api_key_owner(req)
     include_description = owner is not None
     mine = req.query_params.get("mine") == "true"
-    if mine and owner is None:
-        return JSONResponse({"error": "api_key_required"}, status_code=401)
+    author = None
+    if mine:
+        asker = await who_is_asking(req)
+        if isinstance(asker, JSONResponse):
+            return asker
+        owner, visitor = asker
+        author = visitor or owner.slack_id
 
     filter_status = req.query_params.get("status")
     if filter_status:
@@ -67,8 +73,8 @@ async def tickets_list(req: Request):
         Ticket.team_tags(TeamTag.name),
     ).output(nested=True)
 
-    if mine and owner:
-        query = query.where(Ticket.opened_by == owner.id)
+    if author:
+        query = query.where(Ticket.opened_by.slack_id == author)
     if filter_status:
         query = query.where(Ticket.status == filter_status)
     if filter_created_after:

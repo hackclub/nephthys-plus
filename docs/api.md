@@ -142,14 +142,21 @@ Same as above, but looks the ticket up by its Slack message ts (what `POST /api/
 ### Raising tickets from your own website
 
 These routes need an API key (see [Authentication](#authentication)). Tickets are raised as the
-key's owner, and a key can only read and reply to tickets its owner opened. The
+key's owner, and a key can only read and reply to tickets its owner opened.
+
+If your website signs people in with Hack Club Auth, send their HCA access token (it needs the
+`slack_id` scope) in an `X-Hack-Club-Auth` header. Nephthys asks HCA who it belongs to, then raises
+the ticket as that person: the bot posts with their Slack name and picture, the ticket is opened by
+them, and the question @-mentions them so Slack notifies them of replies. With the header, the routes
+below only see that person's tickets. An HCA token HCA won't vouch for gets `401 invalid_hca_token`. The
 `nephthys-sdk` package wraps them and adds a browser widget.
 
 - `POST /api/tickets` with `{"text": "...", "name": "Orpheus"}` posts the question to the help channel
   as `Orpheus via <key owner>` and responds `201 {"ts": "..."}`. Nephthys makes the ticket from that
-  message like any other, so `/api/ticket?ts=` may 404 for a few seconds. `name` is optional.
+  message like any other, so `/api/ticket?ts=` may 404 for a few seconds. `name` is optional, and
+  ignored for signed-in visitors.
   `<`, `>` and `&` are escaped, so visitors can't ping the channel.
-- `GET /api/tickets?mine=true` lists the tickets the key's owner opened (other filters still work).
+- `GET /api/tickets?mine=true` lists the tickets the key's owner (or the signed-in visitor) opened. Other filters still work.
 - `GET /api/ticket/messages?ts=<ts>` returns the Slack thread:
 
 ```ts
