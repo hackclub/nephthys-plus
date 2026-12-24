@@ -66,6 +66,10 @@ The anchor is a message Nephthys keeps pinned at the bottom of the help channel 
 
 Because the anchor is so visible, changing it goes through a helper approval gate rather than letting any one helper edit it directly. From the **Anchor** tab on the bot's App Home, a helper proposes new anchor text (or proposes turning the anchor on/off); the change only goes live once `ANCHOR_APPROVALS_REQUIRED` distinct helpers (default 3, the proposer counts as one) have approved it, and each proposal and approval is announced in the team channel. Any helper can reject a pending proposal, a new proposal replaces the old one, and a proposal left unapproved for `ANCHOR_PROPOSAL_EXPIRY_DAYS` (default 21) is discarded. Turning the anchor off also removes the pinned message.
 
+### Website SDK
+
+[`sdk/`](sdk) lets other websites raise tickets and show the replies, with a drop-in help widget. It talks to the routes in [docs/api.md](docs/api.md#raising-tickets-from-your-own-website).
+
 ### Knowledge base
 
 Part of the optional Nephthys Sharp upgrade.

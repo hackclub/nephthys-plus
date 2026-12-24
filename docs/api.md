@@ -160,7 +160,7 @@ the ticket as that person, the same two ways: from their own account if your key
 *send as me* and they've connected Slack in the Lobby, otherwise the bot with their name and
 picture, @-mentioning them. With the header, the routes
 below only see that person's tickets. An HCA token HCA won't vouch for gets `401 invalid_hca_token`. The
-`nephthys-sdk` package wraps them and adds a browser widget.
+[`nephthys-sdk`](../sdk) package wraps them and adds a browser widget.
 
 - `POST /api/tickets` with `{"text": "...", "name": "Orpheus"}` posts the question to the help channel
   and responds `201 {"ts": "...", "sent_as": "bot"}`. With `name` (and no HCA token) it posts

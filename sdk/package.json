@@ -1,0 +1,19 @@
+{
+  "name": "nephthys-sdk",
+  "version": "0.1.0",
+  "description": "Raise and follow Nephthys Plus help tickets from your own website",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./widget": "./src/widget.js"
+  },
+  "files": ["src"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test"
+  }
+}
