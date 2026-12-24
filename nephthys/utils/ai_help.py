@@ -18,6 +18,7 @@ from openai.types.chat import ChatCompletionToolParam
 from slack_sdk.errors import SlackApiError
 from slack_sdk.web.async_client import AsyncWebClient
 
+from nephthys.database.tables import Ticket
 from nephthys.utils import faq
 from nephthys.utils.ai import ai_client
 from nephthys.utils.ai import provider_routing
@@ -27,6 +28,8 @@ WORKSPACE_URL = "https://hackclub.slack.com"
 PROGRAMS_API = "https://events-api.hackclub.dev/api/programs"
 PROGRAMS_LIMIT = 60
 MAX_TOOL_ROUNDS = 8
+# Slack allows each user about 10 searches a minute
+MAX_SEARCHES = 6
 MAX_OUTPUT_TOKENS = 1500
 
 HELP_CHANNELS = """\
@@ -77,7 +80,7 @@ TOOLS: list[ChatCompletionToolParam] = [
         "type": "function",
         "function": {
             "name": "search_messages",
-            "description": "Keyword search over public Slack messages, by relevance. Use 2-4 keywords, not a sentence. Each result has a date, the channel_id and thread_ts to pass to read_thread. Supports operators like in:#channel, from:@handle, has:link, before:/after:YYYY-MM-DD.",
+            "description": "Keyword search over public Slack messages, by relevance. Use 2-4 keywords, not a sentence. Each result has a date, the channel_id and thread_ts to pass to read_thread.",
             "parameters": {
                 "type": "object",
                 "properties": {"query": {"type": "string"}},
@@ -155,6 +158,37 @@ TOOLS: list[ChatCompletionToolParam] = [
     },
 ]
 
+NO_SEARCH = "\nsearch_messages is not available here: in step 2 use search_past_tickets instead, then read_thread on a promising result."
+# Slack errors that will not go away by searching again
+SEARCH_UNUSABLE = {
+    "missing_scope",
+    "invalid_action_token",
+    "access_denied",
+    "restricted_action",
+    "not_allowed_token_type",
+    "feature_not_enabled",
+}
+PAST_TICKETS_TOOL: ChatCompletionToolParam = {
+    "type": "function",
+    "function": {
+        "name": "search_past_tickets",
+        "description": "Find earlier questions asked in this help channel that contain all the keywords. Use 1-3 keywords. Call read_thread on a result to see its answer.",
+        "parameters": {
+            "type": "object",
+            "properties": {"query": {"type": "string"}},
+            "required": ["query"],
+        },
+    },
+}
+
+
+def available_tools(can_search: bool) -> list[ChatCompletionToolParam]:
+    if can_search:
+        return TOOLS
+    others = [t for t in TOOLS if t["function"]["name"] != "search_messages"]
+    return [PAST_TICKETS_TOOL, *others]
+
+
 FAQ_CHANNEL = re.compile(r"#(C[A-Z0-9]{8,})")
 USER_TOKEN = r"\{\{([UW][A-Z0-9]{8,11})(?:\|([^}]*))?\}\}"
 _user_cache: dict[str, tuple[str, bool]] = {}
@@ -162,6 +196,20 @@ _user_cache: dict[str, tuple[str, bool]] = {}
 
 def _date(ts: str | None) -> str | None:
     return datetime.fromtimestamp(float(ts), UTC).strftime("%Y-%m-%d") if ts else None
+
+
+def _context(context: dict[str, Any]) -> list[dict[str, str]]:
+    """The messages either side of a search hit, from the same thread if in one."""
+    nearby = (context.get("before") or [])[-2:] + (context.get("after") or [])[:3]
+    return [
+        {
+            "author": (
+                f"{{{{{m['user_id']}|user}}}}" if m.get("user_id") else "unknown"
+            ),
+            "text": (m.get("text") or "")[:300],
+        }
+        for m in nearby
+    ]
 
 
 def _strip_html(raw: str, limit: int) -> str:
@@ -245,9 +293,12 @@ async def search_programs(status: str = "all", name: str = "") -> Any:
 
 
 class _Run:
-    def __init__(self):
+    def __init__(self, action_token: str | None = None):
+        # Lets the bot token search. Only events that mention the bot carry one
+        self.action_token = action_token
+        self.can_search = bool(action_token or env.slack_user_token)
+        self.searches = 0
         self.channels: dict[str, str] = {}
-        self.user_client = AsyncWebClient(token=env.slack_user_token)
 
     async def call_tool(self, name: str, args: dict[str, Any]) -> Any:
         try:
@@ -258,11 +309,16 @@ class _Run:
                     args.get("status") or "all", args.get("name") or ""
                 )
             if name == "search_messages":
+                if self.searches >= MAX_SEARCHES:
+                    return {"error": "search limit reached, answer with what you have"}
+                self.searches += 1
                 return await self.search_messages(args["query"])
+            if name == "search_past_tickets":
+                return await self.search_past_tickets(args["query"])
             if name == "read_thread":
                 return await self.read_thread(args["channel_id"], args["thread_ts"])
             if name == "list_channel_bookmarks":
-                res = await self.user_client.bookmarks_list(
+                res = await env.slack_client.bookmarks_list(
                     channel_id=args["channel_id"]
                 )
                 return [
@@ -270,13 +326,13 @@ class _Run:
                     for b in res.get("bookmarks", [])
                 ]
             if name == "read_canvas":
-                info = await self.user_client.files_info(file=args["file_id"])
+                info = await env.slack_client.files_info(file=args["file_id"])
                 f = info.get("file", {})
                 url = f.get("url_private_download") or f.get("url_private")
                 text = ""
                 if url:
                     text = await _fetch_text(
-                        url, {"Authorization": f"Bearer {env.slack_user_token}"}
+                        url, {"Authorization": f"Bearer {env.slack_bot_token}"}
                     )
                 return {
                     "title": f.get("title"),
@@ -289,52 +345,98 @@ class _Run:
             KeyError,
         ) as e:
             logging.warning(f"AI help tool {name} failed: {e!r}")
+            if (
+                name == "search_messages"
+                and isinstance(e, SlackApiError)
+                and e.response["error"] in SEARCH_UNUSABLE
+            ):
+                self.can_search = False
+                return {"error": "message search is unavailable, use past tickets"}
             return {"error": f"{name} failed: {e}"}
         return {"error": f"unknown tool {name}"}
 
     async def search_messages(self, query: str) -> Any:
-        res = await self.user_client.search_messages(
-            query=query, count=20, sort="score"
+        # Public channels only. The bot token needs an action_token, which button
+        # clicks don't carry, so those fall back to the optional user token
+        auth: dict[str, Any] = {}
+        if self.action_token:
+            client = env.slack_client
+            auth["action_token"] = self.action_token
+        else:
+            client = AsyncWebClient(token=env.slack_user_token)
+        res = await client.api_call(
+            "assistant.search.context",
+            json={
+                **auth,
+                "query": query,
+                "channel_types": ["public_channel"],
+                "content_types": ["messages"],
+                "include_bots": True,
+                # Lets the model see replies in channels the bot isn't in
+                "include_context_messages": True,
+                "limit": 10,
+            },
         )
         results = []
-        for m in res.get("messages", {}).get("matches", []):
-            ch = m.get("channel") or {}
-            if (
-                not ch.get("is_channel")
-                or ch.get("is_private")
-                or ch.get("is_mpim")
-                or ch.get("is_im")
-            ):
-                continue
-            if ch.get("name") and ch.get("id"):
-                self.channels[ch["name"]] = ch["id"]
+        for m in res.get("results", {}).get("messages", []):
+            channel_id = m["channel_id"]
+            if m.get("channel_name"):
+                self.channels[m["channel_name"]] = channel_id
+            name = m.get("author_name") or "user"
             author = (
-                f"{{{{{m['user']}|{m.get('username') or 'user'}}}}}"
-                if m.get("user")
-                else m.get("username", "unknown")
+                f"{{{{{m['author_user_id']}|{name}}}}}"
+                if m.get("author_user_id")
+                else name
             )
             thread_ts = re.search(r"thread_ts=([\d.]+)", m.get("permalink") or "")
             results.append(
                 {
                     "author": author,
-                    "channel": f"<#{ch['id']}>",
-                    "channel_id": ch["id"],
-                    "thread_ts": thread_ts[1] if thread_ts else m.get("ts"),
-                    "date": _date(m.get("ts")),
-                    "text": (m.get("text") or "")[:700],
+                    "channel": f"<#{channel_id}>",
+                    "channel_id": channel_id,
+                    "thread_ts": thread_ts[1] if thread_ts else m.get("message_ts"),
+                    "date": _date(m.get("message_ts")),
+                    "text": (m.get("content") or "")[:700],
                     "permalink": m.get("permalink"),
+                    "context": _context(m.get("context_messages") or {}),
                 }
             )
         return results or {"info": "No public messages found for that query."}
 
+    async def search_past_tickets(self, query: str) -> Any:
+        """Earlier help questions, from our own database. Needs no search scope."""
+        words = [w for w in re.findall(r"\w+", query) if len(w) > 2][:6]
+        if not words:
+            return {"info": "Use a few keywords."}
+        where = Ticket.description.ilike(f"%{words[0]}%")
+        for word in words[1:]:
+            where &= Ticket.description.ilike(f"%{word}%")
+        rows = (
+            await Ticket.select(Ticket.msg_ts, Ticket.description)
+            .where(where)
+            .order_by(Ticket.id, ascending=False)
+            .limit(10)
+        )
+        channel_id = env.slack_help_channel
+        return [
+            {
+                "channel_id": channel_id,
+                "thread_ts": row["msg_ts"],
+                "date": _date(row["msg_ts"]),
+                "text": row["description"][:700],
+                "permalink": f"{WORKSPACE_URL}/archives/{channel_id}/p{row['msg_ts'].replace('.', '')}",
+            }
+            for row in rows
+        ] or {"info": "No earlier tickets match. Try fewer keywords."}
+
     async def read_thread(self, channel_id: str, thread_ts: str) -> Any:
-        info = (await self.user_client.conversations_info(channel=channel_id)).get(
+        info = (await env.slack_client.conversations_info(channel=channel_id)).get(
             "channel"
         ) or {}
         if not info.get("is_channel") or info.get("is_private"):
             return {"error": "that channel is not public"}
         self.channels[info.get("name", channel_id)] = channel_id
-        res = await self.user_client.conversations_replies(
+        res = await env.slack_client.conversations_replies(
             channel=channel_id, ts=thread_ts, limit=25
         )
         return [
@@ -449,7 +551,7 @@ async def macro_knowledge() -> str:
     return "\n".join(lines)[:6000] or "(none)"
 
 
-async def answer(channel: str, thread_ts: str) -> str:
+async def answer(channel: str, thread_ts: str, action_token: str | None = None) -> str:
     if not ai_client:
         raise RuntimeError("AI is not configured")
     from nephthys.events.message_creation import AI_TOKENS
@@ -461,7 +563,7 @@ async def answer(channel: str, thread_ts: str) -> str:
         f"[{'QUESTION' if i == 0 else 'REPLY'} from {'<@' + m['user'] + '>' if m.get('user') else 'Bot'}]\n{m.get('text', '')}"
         for i, m in enumerate(replies.get("messages", []))
     )
-    run = _Run()
+    run = _Run(action_token)
     thread = await run.tokenize_mentions(thread)
     client = ai_client
     messages: list[ChatCompletionMessageParam] = [
@@ -473,7 +575,8 @@ async def answer(channel: str, thread_ts: str) -> str:
             .replace("{HELP_CHANNEL}", env.slack_help_channel)
             .replace("{HELP_CHANNELS}", help_channels())
             .replace("{FAQ}", faq_knowledge())
-            .replace("{MACROS}", await macro_knowledge()),
+            .replace("{MACROS}", await macro_knowledge())
+            + ("" if run.can_search else NO_SEARCH),
         },
         {
             "role": "user",
@@ -489,7 +592,7 @@ async def answer(channel: str, thread_ts: str) -> str:
                 messages=messages,
                 max_completion_tokens=MAX_OUTPUT_TOKENS,
                 reasoning_effort="medium",
-                tools=TOOLS if use_tools else omit,
+                tools=available_tools(run.can_search) if use_tools else omit,
                 extra_body=provider_routing(model),
             )
         except OpenAIError:

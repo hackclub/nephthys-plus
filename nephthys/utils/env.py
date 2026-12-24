@@ -92,7 +92,7 @@ def get_base_url() -> str:
 class Environment:
     def __init__(self):
         self.slack_bot_token = os.environ.get("SLACK_BOT_TOKEN", "unset")
-        self.slack_user_token = os.environ.get("SLACK_USER_TOKEN", "unset")
+        self.slack_user_token = os.environ.get("SLACK_USER_TOKEN") or None
         self.slack_signing_secret = os.environ.get("SLACK_SIGNING_SECRET", "unset")
         self.slack_app_token = os.environ.get("SLACK_APP_TOKEN")
 
@@ -101,6 +101,8 @@ class Environment:
         ).rstrip("/")
         self.uptime_url = os.environ.get("UPTIME_URL")
         self.prometheus_api_key = os.environ.get("PROMETHEUS_API_KEY")
+        # Keys are per channel, so the ticket channel needs its own
+        self.prometheus_ticket_api_key = os.environ.get("PROMETHEUS_TICKET_API_KEY")
         self.prometheus_base_url = os.environ.get(
             "PROMETHEUS_BASE_URL", "https://prometheus.hackclub.com"
         ).rstrip("/")
@@ -320,6 +322,10 @@ class Environment:
         """Check if the provided user token has workspace admin privileges."""
         if self._workspace_admin_available != "unchecked":
             return self._workspace_admin_available
+        if not self.slack_user_token:
+            # auth_test(token=None) would silently check the bot token instead
+            self._workspace_admin_available = False
+            return False
         user_token_identity = await self.slack_client.auth_test(
             token=self.slack_user_token
         )

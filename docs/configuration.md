@@ -16,7 +16,7 @@ These should always be configured.
 | -------- | --------- | ----------- | ------- |
 | `ENVIRONMENT` | Required | Set to `production` for production or staging deployments | `development` |
 | `PORT` | Optional | HTTP server port | `3000` |
-| `SLACK_USER_TOKEN` | Required | Slack bot user token | _N/A_ |
+| `SLACK_USER_TOKEN` | Optional | Slack user token (`xoxp-...`), see [User token](#user-token) | _N/A_ |
 | `SLACK_BOT_TOKEN` | Required | Slack bot bot token | _N/A_ |
 | `SLACK_SIGNING_SECRET` | Required | Slack bot signing secret | _N/A_ |
 | `SLACK_MAINTAINER_ID` | Required | Slack user ID to ping on certain exceptions | _N/A_ |
@@ -39,6 +39,20 @@ These should always be configured.
 | `KB_DISTILL` | Optional | Propose what resolved tickets taught to the knowledge base, for helpers to review. Needs the `ingest` grant and an AI key | `true` |
 | `KB_SUGGEST` | Optional | Match new tickets against the knowledge base. `false` matches against the FAQ canvas only, while the knowledge base keeps running for other clients | `true` |
 | `AI_DISTILL_MODEL` | Optional | The model that turns a resolved thread into a question and answer | `anthropic/claude-haiku-5.5` |
+
+## User token
+
+Everything except the following works with the bot token alone. Leave `SLACK_USER_TOKEN` unset if you don't need them.
+
+| Feature | User scope | Alternative |
+| ------- | ---------- | ----------- |
+| Deleting other people's messages in the help channel (macros, Slackbot auto-responses) | `chat:write`, from a workspace admin | `PROMETHEUS_API_KEY`, made for the help channel |
+| Clearing ticket channel threads | `chat:write`, from a workspace admin | `PROMETHEUS_TICKET_API_KEY`, made for the ticket channel |
+| Message search from the **BETA ask ai** button | `search:read.public` | Mention the bot in the thread, which searches with the bot token (not available to guests). Otherwise the button searches this channel's past tickets |
+
+Helper OAuth and API keys that post as their owner also need the `chat:write` user scope listed in the app manifest, but not `SLACK_USER_TOKEN`.
+
+The bot token needs to be in a channel to read its files, canvases and threads, including the channel holding the FAQ canvas.
 
 ## Custom program text
 
@@ -98,7 +112,7 @@ You can configure which models are used for different AI tasks.
 
 ### Attached files
 
-When a question has images, PDFs or text files attached, they are sent to `AI_TITLE_MODEL` along with the message when it writes the ticket title, so that model must accept file input. All of them are sent: images up to 5 MB each, PDFs up to 10 MB each and text files, up to 20 MB in total per message. Other file types are ignored. Category tagging and FAQ matching only see the message text. Files are downloaded with `SLACK_USER_TOKEN`, which needs the `files:read` user scope. As with other AI features, the files are sent to your AI provider, so it must not train on your prompts.
+When a question has images, PDFs or text files attached, they are sent to `AI_TITLE_MODEL` along with the message when it writes the ticket title, so that model must accept file input. All of them are sent: images up to 5 MB each, PDFs up to 10 MB each and text files, up to 20 MB in total per message. Other file types are ignored. Category tagging and FAQ matching only see the message text. Files are downloaded with the bot token (`files:read`). As with other AI features, the files are sent to your AI provider, so it must not train on your prompts.
 
 ### Identity verification (IDV) and FAQ matching
 
@@ -110,7 +124,7 @@ The welcome message in a new question's thread ends with a line like "typical wa
 
 ### "BETA ask ai" button
 
-By default new tickets from users with at least 4 past tickets get this button. With `SHARP=true` it is off by default, since FAQ suggestions from the [knowledge base](knowledge.md) replace it. When it is on, new tickets from users with at least that many past tickets then get a **BETA ask ai** button. Clicking it makes the bot search public Slack messages, channel bookmarks, canvases and web pages, then reply in the thread with a cited answer (searching and reading bookmarks, canvases and files uses `SLACK_USER_TOKEN`, which needs the `search:read`, `bookmarks:read`, `files:read`, `channels:read` and `users:read` user scopes) and a "may be inaccurate" disclaimer. Helpers still follow up as normal.
+By default new tickets from users with at least 4 past tickets get this button. With `SHARP=true` it is off by default, since FAQ suggestions from the [knowledge base](knowledge.md) replace it. When it is on, new tickets from users with at least that many past tickets then get a **BETA ask ai** button. Clicking it makes the bot search public Slack messages, channel bookmarks, canvases and web pages, then reply in the thread with a cited answer (they can also mention the bot in their thread, which lets it search messages with its own `search:read.public` scope. The button only searches if `SLACK_USER_TOKEN` is set. Threads, bookmarks, canvases and files are read with the bot token, so only from channels the bot is in) and a "may be inaccurate" disclaimer. Helpers still follow up as normal.
 
 | Variable | Required? | Description | Default |
 | -------- | --------- | ----------- | ------- |
