@@ -18,7 +18,9 @@ def test_vectors_are_batched_ordered_and_normalised(monkeypatch):
         ]
         return SimpleNamespace(data=data[::-1])
 
-    client = SimpleNamespace(embeddings=SimpleNamespace(create=create))
+    client = SimpleNamespace(
+        embeddings=SimpleNamespace(create=create), with_options=lambda **_: client
+    )
     monkeypatch.setattr(embed, "_client", client)
     out = embed.vectors(["x"] * 65, "BAAI/bge-base-en-v1.5")
     assert out is not None

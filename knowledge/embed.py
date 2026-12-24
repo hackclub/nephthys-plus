@@ -40,7 +40,9 @@ def vectors(texts: list[str], model: str) -> np.ndarray | None:
     rows: list[list[float]] = []
     try:
         for start in range(0, len(texts), BATCH):
-            response = client.embeddings.create(
+            response = client.with_options(
+                timeout=15 if len(texts) == 1 else 120
+            ).embeddings.create(
                 model=model.lower(),
                 input=[t[:MAX_CHARS] for t in texts[start : start + BATCH]],
                 encoding_format="float",
