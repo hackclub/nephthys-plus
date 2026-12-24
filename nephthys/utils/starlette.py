@@ -19,6 +19,7 @@ from nephthys.api.lobby.hack_club_auth import authorize
 from nephthys.api.lobby.hack_club_auth import log_in
 from nephthys.api.lobby.hack_club_auth import log_out
 from nephthys.api.lobby.lobby import api_keys
+from nephthys.api.lobby.lobby import connect_slack
 from nephthys.api.lobby.lobby import create_api_key
 from nephthys.api.lobby.lobby import delete_api_key
 from nephthys.api.lobby.lobby import lobby
@@ -97,6 +98,7 @@ lobby_submount = (
             Route(path="/login", endpoint=log_in, methods=["GET"]),
             Route(path="/logout", endpoint=log_out, methods=["GET"]),
             Route(path="/api_keys", endpoint=api_keys, methods=["GET"]),
+            Route(path="/connect_slack", endpoint=connect_slack, methods=["GET"]),
             Route(path="/api_keys/create", endpoint=create_api_key, methods=["POST"]),
             Route(path="/api_keys/{id}", endpoint=delete_api_key, methods=["DELETE"]),
         ],

@@ -1,14 +1,16 @@
 import logging
+from dataclasses import dataclass
 from typing import Any
 
 from slack_sdk.errors import SlackApiError
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from nephthys.api.auth import api_key_owner
+from nephthys.api.auth import request_api_key
 from nephthys.database.tables import Ticket
 from nephthys.database.tables import User
 from nephthys.macros.forward import FORWARD_EVENT_TYPE
+from nephthys.utils import helper_oauth
 from nephthys.utils.env import env
 from nephthys.utils.slack_user import get_user_profile
 
@@ -61,30 +63,90 @@ async def read_body(req: Request) -> tuple[str, str | None] | None:
     return text, name.strip() if isinstance(name, str) and name.strip() else None
 
 
+# Slack's answers when a stored user token is no good any more
+DEAD_TOKEN_ERRORS = ("token_revoked", "invalid_auth", "account_inactive")
+
+
+@dataclass
+class Asker:
+    owner: User
+    visitor: str | None  # Slack ID vouched for by Hack Club Auth
+    send_as_me: bool
+
+    @property
+    def author(self) -> str:
+        return self.visitor or self.owner.slack_id
+
+
+async def who_is_asking(req: Request) -> Asker | JSONResponse:
+    key = await request_api_key(req)
+    owner = None
+    if key:
+        owner = await User.objects().where(User.id == key.user).first()
+    if not key or not owner:
+        return JSONResponse({"error": "api_key_required"}, status_code=401)
+    try:
+        visitor = await visitor_slack_id(req)
+    except BadVisitorToken:
+        return JSONResponse({"error": "invalid_hca_token"}, status_code=401)
+    return Asker(owner=owner, visitor=visitor, send_as_me=key.send_as_me)
+
+
+async def post_as_them(asker: Asker, text: str, metadata: dict, thread_ts: str | None):
+    """Posts with the author's own Slack token. None if they haven't connected
+    Slack, their token died, or they aren't in the help channel."""
+    token = env.helper_oauth and await helper_oauth.get_token(asker.author)
+    if not token:
+        return None
+    try:
+        res = await env.slack_client.chat_postMessage(
+            token=token,
+            channel=env.slack_help_channel,
+            thread_ts=thread_ts,
+            text=text,
+            # Keeps the ticket attributed to them even if Slack tags the post with our app
+            metadata=metadata,
+        )
+    except SlackApiError as e:
+        error = e.response.get("error")
+        if error in DEAD_TOKEN_ERRORS:
+            await helper_oauth.forget_token(asker.author)
+        elif error != "not_in_channel":
+            raise
+        logging.info(f"Falling back to the bot for <@{asker.author}>: {error}")
+        return None
+    return sent_ts(res)
+
+
 async def post_to_help(
-    *,
-    owner: User,
-    visitor: str | None,
+    asker: Asker,
     text: str,
     name: str | None,
     metadata: dict,
     thread_ts: str | None = None,
-) -> str:
-    """Posts with the bot, wearing the visitor's Slack name and picture when we know who they are."""
-    owner_profile = await get_user_profile(owner.slack_id)
+) -> tuple[str, str]:
+    """Posts for the author and returns (ts, "user" or "bot").
+
+    "user": a real message from them, when the key says so and they've connected Slack.
+    "bot": the bot wearing their Slack name and picture, and the question @-mentions
+    them so Slack notifies them of replies. A website relaying an anonymous visitor
+    (name set, no HCA token) posts as "<name> via <key owner>" instead.
+    """
     text = slack_escape(text)
-    if visitor:
-        profile = await get_user_profile(visitor)
+    if asker.send_as_me:
+        ts = await post_as_them(asker, text, metadata, thread_ts)
+        if ts:
+            return ts, "user"
+
+    if name and not asker.visitor:
+        profile = await get_user_profile(asker.owner.slack_id)
+        # The key owner's name stays visible, so helpers know who's accountable for the website
+        username = f"{name} via {profile.display_name()}"
+    else:
+        profile = await get_user_profile(asker.author)
         username = profile.display_name()
         if not thread_ts:
-            # The mention makes Slack notify them and follow the thread for them
-            text += f"\n\n_<@{visitor}> asked this on {owner_profile.display_name()}'s website_"
-    else:
-        profile = owner_profile
-        # The key owner's name stays visible, so helpers know who's accountable for the website
-        username = (
-            f"{name} via {profile.display_name()}" if name else profile.display_name()
-        )
+            text += f"\n\n_<@{asker.author}> {await where_from(asker)}_"
     res = await env.slack_client.chat_postMessage(
         channel=env.slack_help_channel,
         thread_ts=thread_ts,
@@ -93,25 +155,26 @@ async def post_to_help(
         icon_url=profile.profile_pic_512x(),
         metadata=metadata,
     )
+    return sent_ts(res), "bot"
+
+
+def sent_ts(res: Any) -> str:
     ts = res["ts"]
     if not isinstance(ts, str):
         raise ValueError("Slack did not return a message timestamp")
     return ts
 
 
-async def who_is_asking(req: Request) -> tuple[User, str | None] | JSONResponse:
-    owner = await api_key_owner(req)
-    if owner is None:
-        return JSONResponse({"error": "api_key_required"}, status_code=401)
-    try:
-        return owner, await visitor_slack_id(req)
-    except BadVisitorToken:
-        return JSONResponse({"error": "invalid_hca_token"}, status_code=401)
+async def where_from(asker: Asker) -> str:
+    if not asker.visitor:
+        return "asked this through the Nephthys API"
+    site_owner = await get_user_profile(asker.owner.slack_id)
+    return f"asked this on {site_owner.display_name()}'s website"
 
 
 async def create_ticket(req: Request):
-    """Posts a question to the help channel, as the visitor if the website sent
-    their Hack Club Auth token, otherwise as the API key's owner.
+    """Posts a question to the help channel for the visitor (if the website sent
+    their Hack Club Auth token) or the API key's owner.
 
     The ticket itself is made by the usual message handler (the forward
     metadata makes it accept a bot message), so it may take a few seconds to
@@ -120,23 +183,20 @@ async def create_ticket(req: Request):
     asker = await who_is_asking(req)
     if isinstance(asker, JSONResponse):
         return asker
-    owner, visitor = asker
     body = await read_body(req)
     if body is None:
         return JSONResponse({"error": "missing_text"}, status_code=400)
     text, name = body
     metadata = {
         "event_type": FORWARD_EVENT_TYPE,
-        "event_payload": {"source_user_id": visitor or owner.slack_id, "ticket": True},
+        "event_payload": {"source_user_id": asker.author, "ticket": True},
     }
     try:
-        ts = await post_to_help(
-            owner=owner, visitor=visitor, text=text, name=name, metadata=metadata
-        )
+        ts, sent_as = await post_to_help(asker, text, name, metadata)
     except SlackApiError as e:
-        logging.warning(f"Couldn't post web ticket owner_id={owner.id}: {e}")
+        logging.warning(f"Couldn't post web ticket owner_id={asker.owner.id}: {e}")
         return JSONResponse({"error": "slack_error"}, status_code=502)
-    return JSONResponse({"ts": ts}, status_code=201)
+    return JSONResponse({"ts": ts, "sent_as": sent_as}, status_code=201)
 
 
 def message_to_json(message: dict[str, Any], author: str) -> dict:
@@ -161,8 +221,7 @@ async def ticket_messages(req: Request):
     asker = await who_is_asking(req)
     if isinstance(asker, JSONResponse):
         return asker
-    owner, visitor = asker
-    author = visitor or owner.slack_id
+    author = asker.author
     ts = req.query_params.get("ts", "")
     ticket = (
         await Ticket.objects()
@@ -182,15 +241,10 @@ async def ticket_messages(req: Request):
                 "event_type": WEB_REPLY_EVENT_TYPE,
                 "event_payload": {"source_user_id": author},
             }
-            reply_ts = await post_to_help(
-                owner=owner,
-                visitor=visitor,
-                text=text,
-                name=name,
-                metadata=metadata,
-                thread_ts=ticket.msg_ts,
+            reply_ts, sent_as = await post_to_help(
+                asker, text, name, metadata, thread_ts=ticket.msg_ts
             )
-            return JSONResponse({"ts": reply_ts}, status_code=201)
+            return JSONResponse({"ts": reply_ts, "sent_as": sent_as}, status_code=201)
 
         # shortcut: first 200 messages only, add cursor paging if threads ever get that long
         res = await env.slack_client.conversations_replies(

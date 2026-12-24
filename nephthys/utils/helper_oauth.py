@@ -20,13 +20,16 @@ def _fernet() -> Fernet:
     return Fernet(env.token_encryption_key or "")
 
 
-def authorize_url(slack_id: str) -> str:
+def authorize_url(slack_id: str, next_path: str | None = None) -> str:
+    """Slack's "Allow" page. next_path is where the callback sends them afterwards."""
     return "https://slack.com/oauth/v2/authorize?" + urlencode(
         {
             "client_id": env.slack_client_id,
             "user_scope": "chat:write",
             "redirect_uri": redirect_uri(),
-            "state": _serializer().dumps(slack_id),
+            "state": _serializer().dumps(
+                [slack_id, next_path] if next_path else slack_id
+            ),
         }
     )
 
@@ -47,8 +50,12 @@ async def needs_connect(slack_id: str) -> bool:
     return bool(user and user.helper and not await get_token(slack_id))
 
 
-def read_state(state: str) -> str:
-    return _serializer().loads(state, max_age=7 * 24 * 3600)
+def read_state(state: str) -> tuple[str, str | None]:
+    """(slack_id, next_path) from a signed state. Older links carry only the Slack ID."""
+    data = _serializer().loads(state, max_age=7 * 24 * 3600)
+    if isinstance(data, list):
+        return data[0], data[1]
+    return data, None
 
 
 async def save_token(slack_id: str, token: str) -> None:

@@ -6,11 +6,13 @@ from urllib.parse import urlparse
 
 import jinja2
 from starlette.requests import Request
+from starlette.responses import RedirectResponse
 from starlette.responses import Response
 from starlette.templating import Jinja2Templates
 
 from nephthys.database.tables import APIKey
 from nephthys.database.tables import User
+from nephthys.utils import helper_oauth
 from nephthys.utils.env import env
 from nephthys.utils.env import TEMPLATES_DIR
 
@@ -79,9 +81,27 @@ async def api_keys(req: Request):
     context = {
         "user": user,
         "api_keys": user_api_keys,
+        "slack_oauth": env.helper_oauth,
+        "slack_connected": await slack_connected(user),
         **app_context(),
     }
     return templates.TemplateResponse(req, "api_keys.jinja", context=context)
+
+
+async def slack_connected(user: User) -> bool:
+    return env.helper_oauth and bool(await helper_oauth.get_token(user.slack_id))
+
+
+async def connect_slack(req: Request):
+    """Sends them to Slack to let Nephthys post as them, then back to their keys."""
+    user = await get_logged_in_user(req)
+    if not user:
+        return you_must_be_logged_in(req)
+    if not env.helper_oauth:
+        return Response("Slack sign-in isn't set up on this instance", status_code=501)
+    return RedirectResponse(
+        helper_oauth.authorize_url(user.slack_id, "/lobby/api_keys")
+    )
 
 
 async def create_api_key(req: Request):
@@ -99,6 +119,11 @@ async def create_api_key(req: Request):
         )
         return bad_request("expected a string but got a file?")
     label = label.strip()
+    send_as_me = form_data.get("send_as") == "me"
+    if send_as_me and not await slack_connected(user):
+        return bad_request(
+            "connect your Slack account first, so Nephthys can post as you."
+        )
     if not label:
         logging.info(f"user_id={user.id} attempted create API key with no label")
         return bad_request("you must specify a label for your API key.")
@@ -131,6 +156,7 @@ async def create_api_key(req: Request):
         user=user,
         api_key_hash=api_key_hash,
         api_key_censored=censored_api_key,
+        send_as_me=send_as_me,
     )
     logging.info(
         f'user_id={user.id} created new API key label="{label}" key={censored_api_key}'

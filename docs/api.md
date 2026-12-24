@@ -144,15 +144,27 @@ Same as above, but looks the ticket up by its Slack message ts (what `POST /api/
 These routes need an API key (see [Authentication](#authentication)). Tickets are raised as the
 key's owner, and a key can only read and reply to tickets its owner opened.
 
+Each key is set, when you make it in the Lobby, to post one of two ways:
+
+- **the bot, tagging @you** (the default): the bot posts with your Slack name and picture, and the
+  question ends by @-mentioning you, so Slack notifies you of replies.
+- **send as me**: the message comes from your own Slack account. The Lobby asks you to connect Slack
+  first (the same sign-in helpers use, so connecting once covers both). If your token stops working
+  or you aren't in the help channel, Nephthys falls back to the bot instead of failing.
+
+Responses to posts say which one happened: `"sent_as": "user"` or `"sent_as": "bot"`.
+
 If your website signs people in with Hack Club Auth, send their HCA access token (it needs the
 `slack_id` scope) in an `X-Hack-Club-Auth` header. Nephthys asks HCA who it belongs to, then raises
-the ticket as that person: the bot posts with their Slack name and picture, the ticket is opened by
-them, and the question @-mentions them so Slack notifies them of replies. With the header, the routes
+the ticket as that person, the same two ways: from their own account if your key is set to
+*send as me* and they've connected Slack in the Lobby, otherwise the bot with their name and
+picture, @-mentioning them. With the header, the routes
 below only see that person's tickets. An HCA token HCA won't vouch for gets `401 invalid_hca_token`. The
 `nephthys-sdk` package wraps them and adds a browser widget.
 
 - `POST /api/tickets` with `{"text": "...", "name": "Orpheus"}` posts the question to the help channel
-  as `Orpheus via <key owner>` and responds `201 {"ts": "..."}`. Nephthys makes the ticket from that
+  and responds `201 {"ts": "...", "sent_as": "bot"}`. With `name` (and no HCA token) it posts
+  as `Orpheus via <key owner>`, for websites relaying visitors who aren't signed in. Nephthys makes the ticket from that
   message like any other, so `/api/ticket?ts=` may 404 for a few seconds. `name` is optional, and
   ignored for signed-in visitors.
   `<`, `>` and `&` are escaped, so visitors can't ping the channel.

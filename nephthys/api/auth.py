@@ -39,8 +39,8 @@ async def find_api_key(api_key: str) -> APIKey | None:
     return key
 
 
-async def api_key_owner(req: Request) -> User | None:
-    """Returns the user whose API key the request carries.
+async def request_api_key(req: Request) -> APIKey | None:
+    """The API key the request carries.
 
     Requests without an API key get None, and requests with an invalid API
     key raise InvalidAPIKeyError.
@@ -52,6 +52,14 @@ async def api_key_owner(req: Request) -> User | None:
     if key is None:
         logging.info(f"Rejected API request with invalid API key path={req.url.path}")
         raise InvalidAPIKeyError()
+    return key
+
+
+async def api_key_owner(req: Request) -> User | None:
+    """The user whose API key the request carries (see request_api_key)."""
+    key = await request_api_key(req)
+    if key is None:
+        return None
     return await User.objects().where(User.id == key.user).first()
 
 

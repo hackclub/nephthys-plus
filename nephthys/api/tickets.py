@@ -20,8 +20,7 @@ async def tickets_list(req: Request):
         asker = await who_is_asking(req)
         if isinstance(asker, JSONResponse):
             return asker
-        owner, visitor = asker
-        author = visitor or owner.slack_id
+        author = asker.author
 
     filter_status = req.query_params.get("status")
     if filter_status:

@@ -46,6 +46,18 @@
   <h1>Manage API keys ({{ app_title }})</h1>
   <p><em>welcome :) you can create and manage your Nephthys API keys from here.</em></p>
 
+  {% if slack_oauth %}
+  <h2>your Slack account</h2>
+  {% if slack_connected %}
+  <p>connected! keys set to <em>send as me</em> post tickets as you, from your own Slack account.
+    (remove Nephthys from your Slack apps to undo this.)</p>
+  {% else %}
+  <p>connect it if you want tickets raised with your API keys to come from <em>you</em>, not the bot.
+    you'll follow the thread and get replies like any message you post yourself.</p>
+  <p><a href="/lobby/connect_slack">connect Slack</a></p>
+  {% endif %}
+  {% endif %}
+
   <h2>create a new API key?</h2>
 
   <form method="POST" action="/lobby/api_keys/create">
@@ -53,6 +65,17 @@
       <label for="api-key-label">give your API key a name:</label>
       <input type="text" id="api-key-label" name="label" required />
     </div>
+    <fieldset>
+      <legend>tickets raised with this key are posted by:</legend>
+      <div>
+        <input type="radio" id="send-as-bot" name="send_as" value="bot" checked />
+        <label for="send-as-bot">the bot, with your name and picture, tagging @you</label>
+      </div>
+      <div>
+        <input type="radio" id="send-as-me" name="send_as" value="me" {% if not slack_connected %}disabled{% endif %} />
+        <label for="send-as-me">you, from your own Slack account{% if not slack_connected %} (connect Slack first){% endif %}</label>
+      </div>
+    </fieldset>
     <button type="submit">make it.</button>
   </form>
 
@@ -65,6 +88,7 @@
         <tr>
           <th>label</th>
           <th>key</th>
+          <th>posts as</th>
           <th>created</th>
           <th>actions</th>
         </tr>
@@ -74,6 +98,7 @@
         <tr>
           <td class="label-column">{{ api_key.label }}</td>
           <td><code>{{ api_key.api_key_censored }}</code></td>
+          <td>{{ "you" if api_key.send_as_me else "bot, tagging @you" }}</td>
           <td title="{{ api_key.created_at }}">{{ api_key.created_at.strftime("%Y-%m-%d") }}</td>
           <td>
             <button type="button" class="delete-api-key" data-api-key-id="{{ api_key.id }}"

@@ -2,6 +2,7 @@ import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+from slack_sdk.errors import SlackApiError
 from starlette.applications import Starlette
 from starlette.routing import Route
 from starlette.testclient import TestClient
@@ -15,7 +16,12 @@ TICKET = SimpleNamespace(id=1, msg_ts="100.000001")
 
 
 def make_client(
-    monkeypatch, owner: object = OWNER, ticket: object = TICKET, visitor=None
+    monkeypatch,
+    owner: object = OWNER,
+    ticket: object = TICKET,
+    visitor=None,
+    send_as_me=False,
+    user_token=None,
 ):
     slack = SimpleNamespace(
         chat_postMessage=AsyncMock(return_value={"ts": "200.000001"}),
@@ -55,7 +61,19 @@ def make_client(
     lookup = SimpleNamespace(first=AsyncMock(return_value=ticket))
     monkeypatch.setattr(env, "slack_client", slack)
     monkeypatch.setattr(env, "slack_help_channel", "C_HELP")
-    monkeypatch.setattr(web_tickets, "api_key_owner", AsyncMock(return_value=owner))
+    key = SimpleNamespace(user=7, send_as_me=send_as_me) if owner else None
+    monkeypatch.setattr(web_tickets, "request_api_key", AsyncMock(return_value=key))
+    owner_lookup = SimpleNamespace(first=AsyncMock(return_value=owner))
+    monkeypatch.setattr(
+        web_tickets.User,
+        "objects",
+        lambda: SimpleNamespace(where=lambda _: owner_lookup),
+    )
+    monkeypatch.setattr(env, "helper_oauth", True)
+    monkeypatch.setattr(
+        web_tickets.helper_oauth, "get_token", AsyncMock(return_value=user_token)
+    )
+    monkeypatch.setattr(web_tickets.helper_oauth, "forget_token", AsyncMock())
     monkeypatch.setattr(
         web_tickets, "visitor_slack_id", AsyncMock(return_value=visitor)
     )
@@ -82,7 +100,7 @@ def test_new_ticket_cannot_ping_the_whole_channel(monkeypatch):
         "/api/tickets", json={"text": "<!channel> halp & such", "name": "Orpheus"}
     )
     assert res.status_code == 201
-    assert res.json() == {"ts": "200.000001"}
+    assert res.json() == {"ts": "200.000001", "sent_as": "bot"}
     sent = slack.chat_postMessage.call_args.kwargs
     assert sent["text"] == "&lt;!channel&gt; halp &amp; such"
     assert sent["username"] == "Orpheus via Site Owner"
@@ -237,3 +255,85 @@ def test_expired_or_slackless_hca_tokens_bounce(monkeypatch):
         except web_tickets.BadVisitorToken:
             continue
         raise AssertionError("HCA didn't vouch, so neither should we")
+
+
+def test_personal_key_tags_its_owner(monkeypatch):
+    client, slack = make_client(monkeypatch)
+    client.post("/api/tickets", json={"text": "halp"})
+    sent = slack.chat_postMessage.call_args.kwargs
+    assert sent["username"] == "Site Owner"
+    assert sent["text"] == "halp\n\n_<@U_SITE> asked this through the Nephthys API_"
+
+
+def test_send_as_me_posts_from_their_own_account(monkeypatch):
+    client, slack = make_client(monkeypatch, send_as_me=True, user_token="xoxp-me")
+    res = client.post("/api/tickets", json={"text": "<!here> halp", "name": "ignored"})
+    assert res.json() == {"ts": "200.000001", "sent_as": "user"}
+    sent = slack.chat_postMessage.call_args.kwargs
+    assert sent["token"] == "xoxp-me"
+    assert sent["text"] == "&lt;!here&gt; halp"
+    assert "username" not in sent and "icon_url" not in sent
+    assert sent["metadata"]["event_payload"]["source_user_id"] == "U_SITE"
+
+
+def test_send_as_me_without_slack_connected_falls_back_to_the_bot(monkeypatch):
+    client, slack = make_client(monkeypatch, send_as_me=True, user_token=None)
+    res = client.post("/api/tickets", json={"text": "halp"})
+    assert res.json()["sent_as"] == "bot"
+    assert "token" not in slack.chat_postMessage.call_args.kwargs
+
+
+def mocked(fn) -> AsyncMock:
+    assert isinstance(fn, AsyncMock)
+    return fn
+
+
+def slack_says(error):
+    return SlackApiError(error, SimpleNamespace(get=lambda k: error, data={}))
+
+
+def test_revoked_token_is_forgotten_and_the_bot_steps_in(monkeypatch):
+    client, slack = make_client(monkeypatch, send_as_me=True, user_token="xoxp-dead")
+    slack.chat_postMessage.side_effect = [
+        slack_says("token_revoked"),
+        {"ts": "200.000002"},
+    ]
+    res = client.post("/api/tickets", json={"text": "halp"})
+    assert res.json() == {"ts": "200.000002", "sent_as": "bot"}
+    mocked(web_tickets.helper_oauth.forget_token).assert_awaited_once_with("U_SITE")
+
+
+def test_not_in_help_channel_keeps_the_token(monkeypatch):
+    client, slack = make_client(monkeypatch, send_as_me=True, user_token="xoxp-me")
+    slack.chat_postMessage.side_effect = [
+        slack_says("not_in_channel"),
+        {"ts": "200.000002"},
+    ]
+    assert client.post("/api/tickets", json={"text": "halp"}).json()["sent_as"] == "bot"
+    mocked(web_tickets.helper_oauth.forget_token).assert_not_called()
+
+
+def test_visitor_with_send_as_me_key_posts_as_the_visitor(monkeypatch):
+    client, slack = make_client(
+        monkeypatch, visitor="U_ORPHEUS", send_as_me=True, user_token="xoxp-orph"
+    )
+    client.post("/api/ticket/messages?ts=100.000001", json={"text": "ty"})
+    mocked(web_tickets.helper_oauth.get_token).assert_awaited_once_with("U_ORPHEUS")
+    assert slack.chat_postMessage.call_args.kwargs["thread_ts"] == "100.000001"
+
+
+def test_oauth_state_remembers_where_to_go_back(monkeypatch):
+    monkeypatch.setattr(env, "slack_client_secret", "shh")
+    from urllib.parse import parse_qs, urlparse
+
+    from nephthys.utils import helper_oauth
+
+    def state(url):
+        return parse_qs(urlparse(url).query)["state"][0]
+
+    with_next = state(helper_oauth.authorize_url("U1", "/lobby/api_keys"))
+    assert helper_oauth.read_state(with_next) == ("U1", "/lobby/api_keys")
+    assert helper_oauth.read_state(state(helper_oauth.authorize_url("U1"))) == (
+        "U1",
+        None,
+    )

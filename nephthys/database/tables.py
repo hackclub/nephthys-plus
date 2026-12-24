@@ -292,6 +292,8 @@ class APIKey(Table, tablename="api_key"):
     api_key_hash = Bytea(unique=True)
     api_key_censored = Text()
     created_at = Timestamptz(default=TimestamptzNow())
+    # Post tickets with the owner's own Slack token (see utils/helper_oauth.py) instead of the bot
+    send_as_me = Boolean(default=False)
 
 
 class KbProposalMessage(Table, tablename="kb_proposal_message"):
