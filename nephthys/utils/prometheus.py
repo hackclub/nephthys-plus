@@ -66,17 +66,20 @@ async def delete_message(
         return False
 
 
-async def delete_thread(thread_ts: str, channel: str, reason: str) -> bool:
+async def delete_thread(
+    thread_ts: str, channel: str, reason: str, api_key: str | None = None
+) -> bool:
     """Delete a whole thread: the root message and every reply.
 
     Uses Prometheus' single thread endpoint (one audit log line) when an API
     key is set, otherwise falls back to deleting each message individually.
     """
-    if env.prometheus_api_key:
+    api_key = api_key or env.prometheus_api_key
+    if api_key:
         try:
             async with env.session.post(
                 f"{env.prometheus_base_url}/api/v1/threads/delete",
-                headers={"Authorization": f"Bearer {env.prometheus_api_key}"},
+                headers={"Authorization": f"Bearer {api_key}"},
                 json={"thread_ts": thread_ts, "reason": reason},
             ) as resp:
                 body = await resp.json(content_type=None)

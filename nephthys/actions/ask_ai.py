@@ -18,12 +18,20 @@ DISCLAIMER = (
     "check important information. a helper will come by soon to confirm._"
 )
 
+SEARCH_HINT = "_Mention me in this thread to have me search past messages too._"
+
+_bot_user_id: str | None = None
 _running: set[str] = set()
 _last_seen: dict[str, str] = {}
 
 
 async def ask_ai(
-    channel: str, thread_ts: str, user_id: str, team_id: str, client: AsyncWebClient
+    channel: str,
+    thread_ts: str,
+    user_id: str,
+    team_id: str,
+    client: AsyncWebClient,
+    action_token: str | None = None,
 ) -> bool:
     """Post an AI answer in the thread. Returns True if an answer was posted."""
     ticket = (
@@ -81,7 +89,8 @@ async def ask_ai(
         chunks=[TaskUpdateChunk(id="think", title="Thinking...", status="in_progress")]
     )
     try:
-        text = await ai_help.answer(channel, thread_ts)
+        text = await ai_help.answer(channel, thread_ts, action_token)
+        footer = "" if action_token or env.slack_user_token else f"\n\n{SEARCH_HINT}"
         # The initial task chunk starts the stream and supplies its message ts.
         # Save before publishing the answer so helpers never delete its only copy.
         if not stream.ts:
@@ -113,7 +122,7 @@ async def ask_ai(
     await stream.stop(
         chunks=[
             TaskUpdateChunk(id="think", title="Thought", status="complete"),
-            MarkdownTextChunk(text=f"{DISCLAIMER}\n\n{text}"),
+            MarkdownTextChunk(text=f"{DISCLAIMER}\n\n{text}{footer}"),
         ],
         blocks=[
             {
@@ -140,3 +149,43 @@ async def ask_ai(
         logging.error("No replies found after answering thread_ts=%s", thread_ts)
     _running.discard(thread_ts)
     return True
+
+
+async def ask_ai_on_mention(
+    event: dict, ticket: Ticket, client: AsyncWebClient
+) -> None:
+    """Answer when the asker mentions the bot in their thread.
+
+    Unlike the button, the mention carries an action_token, so the bot can search
+    Slack without a user token. Follows the same eligibility as the button.
+    """
+    global _bot_user_id
+    text = event.get("text", "")
+    if env.ai_help_min_tickets < 0 or "<@" not in text:
+        return
+    if not _bot_user_id:
+        _bot_user_id = (await client.auth_test()).get("user_id")
+    if f"<@{_bot_user_id}>" not in text:
+        return
+    past_tickets = await Ticket.count().where(
+        (Ticket.opened_by == ticket.opened_by.id) & (Ticket.id < ticket.id)
+    )
+    if past_tickets < env.ai_help_min_tickets or not await ai_available():
+        return
+    # Slack has put this in both places
+    action_token = (event.get("assistant_thread") or {}).get(
+        "action_token"
+    ) or event.get("action_token")
+    team_id = event.get("team")
+    if not team_id:
+        # auth.test gives the organisation ID on org-wide installs
+        info = await client.conversations_info(channel=event["channel"])
+        team_id = (info.get("channel") or {}).get("context_team_id")
+    await ask_ai(
+        channel=event["channel"],
+        thread_ts=event["thread_ts"],
+        user_id=event["user"],
+        team_id=str(team_id),
+        client=client,
+        action_token=action_token,
+    )
