@@ -29,3 +29,17 @@ jobs:
           SLACK_HELP_CHANNEL: C_HELP
           SLACK_BTS_CHANNEL: C_BTS
           SLACK_MAINTAINER_ID: U_MAINT
+
+  sdk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # the oldest Node the SDK claims to support in package.json
+          node-version: 20
+      - name: Run SDK tests
+        run: npm test
