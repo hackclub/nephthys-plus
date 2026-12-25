@@ -110,7 +110,7 @@ The welcome message in a new question's thread ends with a line like "typical wa
 
 ### "BETA ask ai" button
 
-By default new tickets from users with at least 4 past tickets get this button. With `SHARP=true` it is off by default, since FAQ suggestions from the [knowledge base](knowledge.md) replace it. When it is on, new tickets from users with at least that many past tickets then get a **BETA ask ai** button. Clicking it makes the bot search public Slack messages, channel bookmarks, canvases and web pages, then reply in the thread with a cited answer (searching and reading bookmarks, canvases and files uses `SLACK_USER_TOKEN`, which needs the `search:read`, `bookmarks:read`, `files:read`, `channels:read` and `users:read` user scopes) and a "may be inaccurate" disclaimer. Helpers still follow up as normal.
+By default new tickets from users with at least 4 past tickets get this button. With `SHARP=true` it is off by default, since FAQ suggestions from the [knowledge base](knowledge.md) replace it. When it is on, new tickets from users with at least that many past tickets then get a **BETA ask ai** button. Clicking it makes the bot search public Slack messages, channel bookmarks, canvases and web pages, then reply in the thread with a cited answer (searching and reading bookmarks, canvases and files uses `SLACK_USER_TOKEN`, which needs the `search:read.public`, `bookmarks:read`, `files:read`, `channels:read` and `users:read` user scopes) and a "may be inaccurate" disclaimer. Helpers still follow up as normal.
 
 | Variable | Required? | Description | Default |
 | -------- | --------- | ----------- | ------- |

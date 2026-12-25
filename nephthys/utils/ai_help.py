@@ -293,35 +293,35 @@ class _Run:
         return {"error": f"unknown tool {name}"}
 
     async def search_messages(self, query: str) -> Any:
-        res = await self.user_client.search_messages(
-            query=query, count=20, sort="score"
+        res = await self.user_client.api_call(
+            "assistant.search.context",
+            json={
+                "query": query,
+                "channel_types": ["public_channel"],
+                "content_types": ["messages"],
+                "limit": 20,
+            },
         )
         results = []
-        for m in res.get("messages", {}).get("matches", []):
-            ch = m.get("channel") or {}
-            if (
-                not ch.get("is_channel")
-                or ch.get("is_private")
-                or ch.get("is_mpim")
-                or ch.get("is_im")
-            ):
+        for m in res.get("results", {}).get("messages", []):
+            ch = m.get("channel_id")
+            if not ch:
                 continue
-            if ch.get("name") and ch.get("id"):
-                self.channels[ch["name"]] = ch["id"]
+            if m.get("channel_name"):
+                self.channels[m["channel_name"]] = ch
             author = (
-                f"{{{{{m['user']}|{m.get('username') or 'user'}}}}}"
-                if m.get("user")
-                else m.get("username", "unknown")
+                f"{{{{{m['author_user_id']}|{m.get('author_name') or 'user'}}}}}"
+                if m.get("author_user_id")
+                else m.get("author_name", "unknown")
             )
-            thread_ts = re.search(r"thread_ts=([\d.]+)", m.get("permalink") or "")
             results.append(
                 {
                     "author": author,
-                    "channel": f"<#{ch['id']}>",
-                    "channel_id": ch["id"],
-                    "thread_ts": thread_ts[1] if thread_ts else m.get("ts"),
-                    "date": _date(m.get("ts")),
-                    "text": (m.get("text") or "")[:700],
+                    "channel": f"<#{ch}>",
+                    "channel_id": ch,
+                    "thread_ts": m.get("thread_ts") or m.get("message_ts"),
+                    "date": _date(m.get("message_ts")),
+                    "text": (m.get("content") or "")[:700],
                     "permalink": m.get("permalink"),
                 }
             )

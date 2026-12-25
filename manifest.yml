@@ -29,7 +29,7 @@
                 "bookmarks:read",
                 "chat:write",
                 "files:read",
-                "search:read"
+                "search:read.public"
             ],
             "bot": [
                 "channels:history",
