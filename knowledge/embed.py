@@ -12,11 +12,17 @@ from openai import OpenAIError
 from knowledge import config
 
 # bge models expect this prefix on short queries matched against passages
-QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
+BGE_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
+# qwen3-embedding models take the retrieval task on an Instruct line before the query
+QWEN_QUERY_PREFIX = (
+    "Instruct: Given a web search query, retrieve relevant passages that answer the query\n"
+    "Query: "
+)
 ANSWER_CHARS = 600
 # The bge models stop at 512 tokens
 MAX_CHARS = 1500
-BATCH = 64
+# qwen3-embedding-8b timed out on batches of 64 within the API timeout
+BATCH = 16
 
 _client: Any = None
 
@@ -27,7 +33,7 @@ def _api() -> Any:
         _client = OpenAI(
             api_key=config.AI_API_KEY,
             base_url=config.AI_BASE_URL,
-            timeout=8,
+            timeout=config.EMBED_TIMEOUT,
             max_retries=1,
         )
     return _client
@@ -81,6 +87,13 @@ async def embed_texts(texts: list[str]) -> np.ndarray | None:
     return await asyncio.to_thread(_embed_sync, texts)
 
 
+def query_prefix(model: str) -> str:
+    if "qwen" in model.lower():
+        return QWEN_QUERY_PREFIX
+    return BGE_QUERY_PREFIX
+
+
 async def embed_query(query: str) -> np.ndarray | None:
-    vectors = await asyncio.to_thread(_embed_sync, [QUERY_PREFIX + query])
+    text = query_prefix(config.EMBED_MODEL) + query
+    vectors = await asyncio.to_thread(_embed_sync, [text])
     return None if vectors is None else vectors[0]
