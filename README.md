@@ -2,7 +2,7 @@
 
 Nephthys Plus is the bot powering many support channels in the Hack Club Slack such as #help and #hackclub-ai-help! Below is a guide to set her up for developing and here's a list of some of her features :)
 
-## Nephthys Sharp (optional upgrade)
+## Nephthys Sharp
 
 Nephthys Sharp (Nephthys #) adds a [knowledge base](#knowledge-base) of questions and answers that any bot can use, with review in Slack and a web dashboard. It is off by default. Turn it on with `SHARP=true` and the knowledge base settings; see [docs/deployment.md](docs/deployment.md#optional-upgrade-nephthys-sharp).
 
@@ -10,7 +10,7 @@ Nephthys Sharp (Nephthys #) adds a [knowledge base](#knowledge-base) of question
 
 ### Category tags
 
-Category tags are used to classify tickets into broader categories such as "Fulfillment", "Identity", or "Platform Issues". When a new ticket is created, AI analyzes the message content and automatically assigns the most relevant category tag.
+For each ticket, jev reads the text, and chooses the most relevent category tag, from the choosen categories.
 
 Helpers can reassign these tags in the private tickets channel if the AI suggestion is incorrect. Set `AI_CATEGORY_TAGGING=false` to turn off the automatic AI tagging and only tag tickets by hand.
 
@@ -40,19 +40,19 @@ Sometimes it’s nice to be able to do things quickly... Here’s where macros c
 - `?hii` - silly message :3
 - `?fraud` - redirect to Fraud Squad
 - `?forward` - forward the thread to another channel
-- `?threadrip <reason>` - delete the whole thread (original post and every reply)
-- `?deleteop` - delete only the original post
+- `?threadrip <reason>` - kaboom the whole thread
+- `?deleteop` - delete the top level message
 - `?stale` - close a stale ticket with a polite message
-- `?tag <tag_name>` - add a team tag to the ticket
-- `?thread` - remove the reaction and all Nephthys replies to unclutter duplicates
-- `?wrong [reason]` - helpers can remove the latest saved AI answer in a ticket thread, optionally explaining what was wrong. Works on open and closed tickets without changing their status. Run again to remove an earlier answer.
+- `?tag <tag_name>` - add a team tag
+- `?thread` - remove all of the bot's messages
+- `?wrong [reason]` - deletes the ai response, optionaly with a reason
 - `?shipwrights` - redirect to #ask-the-shipwrights
 - `?hackatime` - redirect to #hackatime-help
 - more to come?? feel free to PR your own into hackclub/nephthys-plus or tell me what you want
 
 Program-specific macros can be added from the App Home (see below) without touching code.
 
-Ask AI answers and automatic FAQ/event-channel suggestions are saved in `ai_response`. `?wrong` records the helper, optional reason, and rejection and removal times alongside the original question, answer, model, program, and Slack message identifiers. These records survive ticket deletion for future feedback review; they are not automatically used for training. If no saved answer remains, the macro can recover an untracked event-channel suggestion only when it belongs to this bot, is recorded for this ticket and channel, and matches the complete configured redirect template. The original model is marked unknown for recovered suggestions. Human replies, helper macro replies with metadata, other bots, and other unidentifiable messages are left alone. Feedback is saved before deletion; if Slack deletion fails, it stays saved and the macro can be retried.
+Ask AI answers and automatic FAQ/event-channel suggestions are saved in `ai_response`. `?wrong` records the helper, optional reason, and rejection and removal times alongside the original question, answer, model, program, and Slack message identifiers. If no saved answer remains, the macro can recover an untracked event-channel suggestion only when it belongs to this bot, is recorded for this ticket and channel, and matches the complete configured redirect template. The original model is marked unknown for recovered suggestions. Human replies, helper macro replies with metadata, other bots, and other unidentifiable messages are left alone. Feedback is saved before deletion; if Slack deletion fails, it stays saved and the macro can be retried.
 
 Helpers and admins can review that feedback from the **AI Feedback** tab on the bot's App Home — no database access needed. It lists reported answers (newest first, with a switch to browse every saved answer), showing the helper's reason, the model and program, and the question; each entry can be opened in Slack or expanded into a modal with the full question and answer.
 
@@ -101,9 +101,8 @@ When you send a message in a help thread, that thread is assigned to you and it 
 
 - Python (3.13 or later)
 - uv
-- A Slack workspace where you have permissions to install apps
-- A tunneling tool, unless you run the bot in socket mode (see below)
-- A PostgreSQL database (you can run one in Docker using the command below)
+- A Slack workspace where you have permissions to install apps (for hackclub, request for approval, our scopes auto approve)
+- A PostgreSQL database
 
 ```bash
 docker run --name hh-postgres -e POSTGRES_PASSWORD=postgres -p 5432:5432 -d postgres
