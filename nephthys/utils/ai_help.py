@@ -262,6 +262,8 @@ class _Run:
             if name == "read_thread":
                 return await self.read_thread(args["channel_id"], args["thread_ts"])
             if name == "list_channel_bookmarks":
+                if not await self.is_public_channel(args["channel_id"]):
+                    return {"error": "that channel is not public"}
                 res = await self.user_client.bookmarks_list(
                     channel_id=args["channel_id"]
                 )
@@ -272,6 +274,9 @@ class _Run:
             if name == "read_canvas":
                 info = await self.user_client.files_info(file=args["file_id"])
                 f = info.get("file", {})
+                # The user token is an admin's, so it can open anyone's private files
+                if not f.get("is_public"):
+                    return {"error": "that canvas is not public"}
                 url = f.get("url_private_download") or f.get("url_private")
                 text = ""
                 if url:
@@ -327,13 +332,18 @@ class _Run:
             )
         return results or {"info": "No public messages found for that query."}
 
-    async def read_thread(self, channel_id: str, thread_ts: str) -> Any:
+    async def is_public_channel(self, channel_id: str) -> bool:
         info = (await self.user_client.conversations_info(channel=channel_id)).get(
             "channel"
         ) or {}
         if not info.get("is_channel") or info.get("is_private"):
-            return {"error": "that channel is not public"}
+            return False
         self.channels[info.get("name", channel_id)] = channel_id
+        return True
+
+    async def read_thread(self, channel_id: str, thread_ts: str) -> Any:
+        if not await self.is_public_channel(channel_id):
+            return {"error": "that channel is not public"}
         res = await self.user_client.conversations_replies(
             channel=channel_id, ts=thread_ts, limit=25
         )
