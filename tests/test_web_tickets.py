@@ -164,17 +164,35 @@ def test_reply_lands_in_the_thread_as_the_author(monkeypatch):
     }
 
 
-def test_web_reply_counts_as_the_author():
-    event = {
+def web_reply(app_id: str | None) -> dict:
+    return {
         "bot_id": "B1",
+        "app_id": app_id,
         "thread_ts": "100.000001",
         "metadata": {
             "event_type": "nephthys_plus_web_reply",
             "event_payload": {"source_user_id": "U_SITE"},
         },
     }
-    assert get_web_reply_user(event) == "U_SITE"
+
+
+def test_web_reply_counts_as_the_author(monkeypatch):
+    monkeypatch.setattr(env, "slack_app_id", "A_NEPH")
+    assert get_web_reply_user(web_reply("A_NEPH")) == "U_SITE"
     assert get_web_reply_user({"bot_id": "B1", "thread_ts": "1"}) is None
+
+
+def test_someone_elses_app_cannot_claim_to_be_a_helper(monkeypatch):
+    monkeypatch.setattr(env, "slack_app_id", "A_NEPH")
+    assert get_web_reply_user(web_reply("A_IMPOSTOR")) is None
+    assert get_web_reply_user(web_reply(None)) is None
+    imposter_edit = {"message": {**web_reply("A_IMPOSTOR"), "ts": "2"}}
+    assert get_web_reply_user(imposter_edit) is None
+
+
+def test_no_metadata_trusted_before_startup(monkeypatch):
+    monkeypatch.setattr(env, "slack_app_id", None)
+    assert get_web_reply_user(web_reply(None)) is None
 
 
 def test_signed_in_visitor_asks_as_themselves(monkeypatch):

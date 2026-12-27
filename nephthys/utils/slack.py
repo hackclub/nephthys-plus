@@ -99,7 +99,12 @@ async def handle_message_metadata_posted(event: Dict[str, Any], client: AsyncWeb
     messages = history.get("messages") or []
     if not messages or messages[0].get("ts") != ts:
         return
-    forwarded = {**messages[0], "channel": channel, "metadata": event["metadata"]}
+    forwarded = {
+        **messages[0],
+        "channel": channel,
+        "metadata": event["metadata"],
+        "app_id": event.get("app_id"),
+    }
     if channel == env.slack_help_channel and get_forwarded_ticket_user(forwarded):
         await on_message(forwarded, client)
 

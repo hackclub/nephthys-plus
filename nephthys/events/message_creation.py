@@ -521,11 +521,14 @@ async def send_user_facing_message(
 
 
 def metadata_payload(event: dict[str, Any], event_type: str) -> dict | None:
-    metadata = event.get("metadata")
-    if not metadata:
-        message = event.get("message")
-        if isinstance(message, dict):
-            metadata = message.get("metadata")
+    source = event if event.get("metadata") else event.get("message")
+    if not isinstance(source, dict):
+        return None
+    # Any Slack app can attach metadata, so only trust what our own app posted
+    app_id = source.get("app_id") or (source.get("bot_profile") or {}).get("app_id")
+    if not env.slack_app_id or app_id != env.slack_app_id:
+        return None
+    metadata = source.get("metadata")
     if not isinstance(metadata, dict):
         return None
     if metadata.get("event_type") != event_type:

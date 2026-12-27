@@ -68,6 +68,12 @@ async def main(_app: Starlette):
     async with ClientSession() as session, _kb_lifespan():
         env.session = session
         await DB.start_connection_pool()
+        me = await env.slack_client.auth_test()
+        bot_info = await env.slack_client.bots_info(bot=me["bot_id"])
+        bot = bot_info["bot"]
+        if not bot:
+            raise ValueError("Slack didn't say which app the bot token belongs to")
+        env.slack_app_id = bot["app_id"]
 
         scheduler = AsyncIOScheduler(timezone="Europe/London")
         if env.daily_summary:

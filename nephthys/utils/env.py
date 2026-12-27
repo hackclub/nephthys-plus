@@ -312,6 +312,8 @@ class Environment:
             self.transcript = Transcript(**transcript_kwargs)
 
         self.slack_client = AsyncWebClient(token=self.slack_bot_token)
+        # Filled in at startup; until then no message metadata is trusted
+        self.slack_app_id: str | None = None
 
         # Cache whether the user token has workspace admin privileges
         self._workspace_admin_available: bool | Literal["unchecked"] = "unchecked"
