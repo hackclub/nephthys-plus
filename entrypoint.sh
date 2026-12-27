@@ -23,14 +23,26 @@ fi
 
 # The trained classifiers are not in the repo. Fetch them from a private place
 # (LOCAL_MODEL_URL/faq_model.pkl and LOCAL_MODEL_URL/category_model.pkl).
+# They're pickles, and loading a pickle runs whatever is inside it, so each one
+# must match its pinned SHA-256 (FAQ_MODEL_SHA256, CATEGORY_MODEL_SHA256).
 if [ -n "${LOCAL_MODEL_URL:-}" ]; then
   mkdir -p /app/models
   for model in faq_model.pkl category_model.pkl; do
-    if curl -fsSL --max-time 120 "${LOCAL_MODEL_URL%/}/$model" -o "/app/models/$model"; then
-      echo "[entrypoint/INFO] Fetched $model"
-    else
+    case "$model" in
+      faq_model.pkl) pinned="${FAQ_MODEL_SHA256:-}" ;;
+      category_model.pkl) pinned="${CATEGORY_MODEL_SHA256:-}" ;;
+    esac
+    if [ -z "$pinned" ]; then
+      rm -f "/app/models/$model"
+      echo "[entrypoint/WARN] No SHA-256 pinned for $model, the local classifiers will be off"
+    elif ! curl -fsSL --proto =https --max-time 120 "${LOCAL_MODEL_URL%/}/$model" -o "/app/models/$model"; then
       rm -f "/app/models/$model"
       echo "[entrypoint/WARN] Could not fetch $model, the local classifiers will be off"
+    elif ! echo "$pinned  /app/models/$model" | sha256sum -c --status; then
+      rm -f "/app/models/$model"
+      echo "[entrypoint/ERROR] $model doesn't match its pinned SHA-256, refusing to load it"
+    else
+      echo "[entrypoint/INFO] Fetched $model"
     fi
   done
 else

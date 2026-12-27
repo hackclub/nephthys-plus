@@ -209,4 +209,5 @@ You may wish to disable the daily summary for every low-traffic support channels
 | `ANCHOR_PROPOSAL_EXPIRY_DAYS` | How many days a pending anchor change waits for approvals before it's discarded; set to `0` to never expire | `21` |
 | `DAILY_SUMMARY_MAX_TICKETS` | Maximum number of not-yet-closed tickets listed in the daily summary | `50` |
 | `FAQ_MODEL_THRESHOLD` | How confident the local FAQ model must be before it suggests an entry | `0.45` |
-| `LOCAL_MODEL_URL` | Private URL the container downloads `faq_model.pkl` and `category_model.pkl` from at startup. Without it the local classifiers are off | none |
+| `LOCAL_MODEL_URL` | Private `https://` URL the container downloads `faq_model.pkl` and `category_model.pkl` from at startup. Without it the local classifiers are off | none |
+| `FAQ_MODEL_SHA256`, `CATEGORY_MODEL_SHA256` | SHA-256 of each model file (`sha256sum faq_model.pkl`). A model without one, or that doesn't match, isn't loaded, since loading a pickle runs code | none |
