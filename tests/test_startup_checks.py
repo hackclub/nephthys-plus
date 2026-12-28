@@ -68,3 +68,12 @@ def test_rejected_token_stops_startup(monkeypatch):
 def test_slack_outage_does_not_stop_startup(monkeypatch):
     _setup(monkeypatch, FakeSlack({}, auth_error="ratelimited"))
     asyncio.run(sc.run_startup_checks())
+
+
+def test_no_user_token_is_fine(monkeypatch, caplog):
+    joined = ["C_HELP", "C_BTS", "C_TICKET"]
+    _setup(monkeypatch, FakeSlack({"U_BOT": joined}))
+    monkeypatch.setattr(env, "slack_user_token", None)
+    with caplog.at_level(logging.WARNING):
+        asyncio.run(sc.run_startup_checks())
+    assert caplog.records == []

@@ -26,7 +26,10 @@ async def run_startup_checks():
     logged, so a deployment which currently works keeps working.
     """
     bot_user_id = await check_token("SLACK_BOT_TOKEN", env.slack_bot_token)
-    user_id = await check_token("SLACK_USER_TOKEN", env.slack_user_token)
+    user_id = None
+    # Optional. auth.test with no token would check the bot token a second time
+    if env.slack_user_token:
+        user_id = await check_token("SLACK_USER_TOKEN", env.slack_user_token)
     if user_id:
         await check_delete_access()
     await check_channels(bot_user_id, user_id)
