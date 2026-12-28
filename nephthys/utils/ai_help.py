@@ -247,7 +247,8 @@ async def search_programs(status: str = "all", name: str = "") -> Any:
 class _Run:
     def __init__(self):
         self.channels: dict[str, str] = {}
-        self.user_client = AsyncWebClient(token=env.slack_user_token)
+        self.token = env.slack_user_token or env.slack_bot_token
+        self.slack_client = AsyncWebClient(token=self.token)
 
     async def call_tool(self, name: str, args: dict[str, Any]) -> Any:
         try:
@@ -264,7 +265,7 @@ class _Run:
             if name == "list_channel_bookmarks":
                 if not await self.is_public_channel(args["channel_id"]):
                     return {"error": "that channel is not public"}
-                res = await self.user_client.bookmarks_list(
+                res = await self.slack_client.bookmarks_list(
                     channel_id=args["channel_id"]
                 )
                 return [
@@ -272,16 +273,16 @@ class _Run:
                     for b in res.get("bookmarks", [])
                 ]
             if name == "read_canvas":
-                info = await self.user_client.files_info(file=args["file_id"])
+                info = await self.slack_client.files_info(file=args["file_id"])
                 f = info.get("file", {})
-                # The user token is an admin's, so it can open anyone's private files
+                # Only expose public canvases, even if the token can read private ones.
                 if not f.get("is_public"):
                     return {"error": "that canvas is not public"}
                 url = f.get("url_private_download") or f.get("url_private")
                 text = ""
                 if url:
                     text = await _fetch_text(
-                        url, {"Authorization": f"Bearer {env.slack_user_token}"}
+                        url, {"Authorization": f"Bearer {self.token}"}
                     )
                 return {
                     "title": f.get("title"),
@@ -298,7 +299,14 @@ class _Run:
         return {"error": f"unknown tool {name}"}
 
     async def search_messages(self, query: str) -> Any:
-        res = await self.user_client.api_call(
+        if not env.slack_user_token:
+            return {
+                "error": "Slack message search is unavailable without SLACK_USER_TOKEN. "
+                "Bot search also requires an action_token from an eligible Slack "
+                "message event; this button flow does not supply one. "
+                "Answer using the ticket, FAQ and other accessible sources instead."
+            }
+        res = await self.slack_client.api_call(
             "assistant.search.context",
             json={
                 "query": query,
@@ -333,7 +341,7 @@ class _Run:
         return results or {"info": "No public messages found for that query."}
 
     async def is_public_channel(self, channel_id: str) -> bool:
-        info = (await self.user_client.conversations_info(channel=channel_id)).get(
+        info = (await self.slack_client.conversations_info(channel=channel_id)).get(
             "channel"
         ) or {}
         if not info.get("is_channel") or info.get("is_private"):
@@ -344,7 +352,7 @@ class _Run:
     async def read_thread(self, channel_id: str, thread_ts: str) -> Any:
         if not await self.is_public_channel(channel_id):
             return {"error": "that channel is not public"}
-        res = await self.user_client.conversations_replies(
+        res = await self.slack_client.conversations_replies(
             channel=channel_id, ts=thread_ts, limit=25
         )
         return [

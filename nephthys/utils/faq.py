@@ -201,14 +201,13 @@ async def refresh_faq_entries() -> None:
     canvas_id = env.transcript.faq_canvas_id
     if not canvas_id:
         return
+    token = env.slack_user_token or env.slack_bot_token
     try:
-        info = await AsyncWebClient(token=env.slack_user_token).files_info(
-            file=canvas_id
-        )
+        info = await AsyncWebClient(token=token).files_info(file=canvas_id)
         file: dict = info["file"]  # type: ignore (assuming file exists)
         url = file.get("url_private_download") or file["url_private"]
         async with env.session.get(
-            url, headers={"Authorization": f"Bearer {env.slack_user_token}"}
+            url, headers={"Authorization": f"Bearer {token}"}
         ) as res:
             res.raise_for_status()
             html = await res.text()
