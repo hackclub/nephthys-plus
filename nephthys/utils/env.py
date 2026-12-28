@@ -8,6 +8,7 @@ from typing import overload
 
 from aiohttp import ClientSession
 from dotenv import load_dotenv
+from slack_sdk.errors import SlackApiError
 from slack_sdk.web.async_client import AsyncWebClient
 from starlette.datastructures import Secret
 
@@ -328,9 +329,19 @@ class Environment:
             # auth_test(token=None) would silently check the bot token instead
             self._workspace_admin_available = False
             return False
-        user_token_identity = await self.slack_client.auth_test(
-            token=self.slack_user_token
-        )
+        try:
+            user_token_identity = await self.slack_client.auth_test(
+                token=self.slack_user_token
+            )
+        except SlackApiError as e:
+            # A revoked token, or one whose owner was deactivated, would otherwise
+            # raise on every check. Run as if it wasn't set until a restart
+            logging.error(
+                f"SLACK_USER_TOKEN no longer works ({e.response.get('error')}), "
+                "so workspace admin features are disabled. Remove or replace it."
+            )
+            self._workspace_admin_available = False
+            return False
         user_id = user_token_identity.get("user_id")
         if not user_id:
             # e.g. an app-level (xapp-) token was given instead of a user token
