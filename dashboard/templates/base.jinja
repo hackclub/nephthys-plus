@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Knowledge base{% endblock %}</title>
+  <link rel="icon" href="https://assets.hackclub.com/icon-rounded.svg" type="image/svg+xml">
+  <link rel="preload" href="https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Bold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/style.css?v=2">
+</head>
+<body>
+  {% set here = request.url.path %}
+  <header class="top">
+    <a class="flag" href="https://hackclub.com" aria-label="Hack Club"><img src="https://assets.hackclub.com/flag-orpheus-top.svg" alt="" width="96" height="54"></a>
+    <a class="brand" href="/">Knowledge base</a>
+    {% if space %}
+      {% set base = "/s/" ~ space.slug %}
+      <nav class="crumbs" aria-label="{{ space.slug }}">
+        <a href="{{ base }}" {% if here == base or here.startswith(base ~ "/e/") %}aria-current="page"{% endif %}>{{ space.slug }}</a>
+        {% if "propose" in space.permissions %}<a href="{{ base }}/proposals" {% if here.startswith(base ~ "/p") %}aria-current="page"{% endif %}>Proposals</a>{% endif %}
+        <a href="{{ base }}/sources" {% if here.startswith(base ~ "/source") %}aria-current="page"{% endif %}>Documents</a>
+        {% if "manage" in space.permissions %}<a href="{{ base }}/members" {% if here.startswith(base ~ "/members") %}aria-current="page"{% endif %}>Members</a>{% endif %}
+      </nav>
+    {% endif %}
+    {% if slack_id %}
+      <form method="post" action="/logout" class="signout">
+        <input type="hidden" name="csrf" value="{{ csrf(request) }}">
+        <span class="who"><b>{{ slack_id }}</b>{% if space %} · {{ space.role }}{% endif %}</span>
+        <button class="link">Sign out</button>
+      </form>
+    {% endif %}
+  </header>
+  <main>
+    {% for f in flashes %}<p class="flash {{ f.kind }}" role="status">{{ f.text }}</p>{% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

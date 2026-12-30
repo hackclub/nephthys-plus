@@ -14,10 +14,10 @@ if [ "${SERVICE:-nephthys}" = "knowledge" ]; then
   exec knowledge serve
 fi
 
-# The web dashboard is built from its own repository. Stop here, rather than
-# starting a second copy of the bot
+# The web dashboard has its own image (dashboard/Dockerfile). Stop here, rather
+# than starting a second copy of the bot
 if [ "${SERVICE:-nephthys}" = "dashboard" ]; then
-  echo "[entrypoint/ERROR] This image has no dashboard. Deploy it from the nephthys-dashboard repository"
+  echo "[entrypoint/ERROR] This image has no dashboard. Build dashboard/Dockerfile instead"
   exit 1
 fi
 

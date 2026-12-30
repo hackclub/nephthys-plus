@@ -1,0 +1,20 @@
+{% extends "base.jinja" %}
+{% block content %}
+<h1>Your spaces</h1>
+{% if not spaces %}<p class="muted">You don't have access to any spaces yet.</p>{% endif %}
+<ul class="cards">
+{% for s in spaces %}
+  <li>
+    <a href="/s/{{ s.slug }}" class="card">
+      <span class="card-title">{{ s.name }}</span>
+      <span class="muted small"><code>{{ s.slug }}</code>{% if s.parent %} · in {{ s.parent }}{% endif %} · {{ s.role }}</span>
+      {% if s.description %}<span class="small">{{ s.description }}</span>{% endif %}
+      <span class="stats">
+        <span><b>{{ s.entries }}</b> entries</span>
+        {% if s.pending_proposals is not none %}<span{% if s.pending_proposals %} class="attention"{% endif %}><b>{{ s.pending_proposals }}</b> to review</span>{% endif %}
+      </span>
+    </a>
+  </li>
+{% endfor %}
+</ul>
+{% endblock %}

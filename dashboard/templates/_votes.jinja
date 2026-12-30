@@ -1,0 +1,7 @@
+{# Helpful / unhelpful counts for an entry `e` #}
+{% if e.helpful or e.unhelpful %}
+<span class="votes">
+  <span title="Marked helpful"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v11H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3Zm0 0 4-7a2.5 2.5 0 0 1 2.5 3L13 10h5.6a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.4 21H7"/></svg>{{ e.helpful }}<span class="visually-hidden"> helpful</span></span>
+  <span title="Marked unhelpful"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 14V3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-3Zm0 0-4 7a2.5 2.5 0 0 1-2.5-3l.5-4H5.4a2 2 0 0 1-2-2.3l1.2-7A2 2 0 0 1 6.6 3H17"/></svg>{{ e.unhelpful }}<span class="visually-hidden"> unhelpful</span></span>
+</span>
+{% endif %}
