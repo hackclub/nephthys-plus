@@ -11,6 +11,7 @@ from prometheus_client import Histogram
 from slack_sdk.errors import SlackApiError
 from slack_sdk.web.async_client import AsyncWebClient
 
+from nephthys.actions.ask_ai import ask_ai_on_mention
 from nephthys.actions.resolve import resolve
 from nephthys.database.enums import TicketStatus
 from nephthys.database.enums import UserType
@@ -219,6 +220,9 @@ async def handle_message_in_thread(event: dict[str, Any], db_user: User | None):
                 ),
             }
         ).where(Ticket.msg_ts == event["thread_ts"])
+
+    if is_author:
+        await ask_ai_on_mention(event, ticket_message, env.slack_client)
 
 
 async def handle_new_question(

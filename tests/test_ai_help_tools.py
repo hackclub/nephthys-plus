@@ -15,7 +15,7 @@ def run_with(monkeypatch, channel: dict, file: dict) -> tuple[ai_help._Run, Any]
         ),
         files_info=AsyncMock(return_value={"file": file}),
     )
-    monkeypatch.setattr(run, "user_client", slack)
+    monkeypatch.setattr(ai_help.env, "slack_client", slack)
     return run, slack
 
 

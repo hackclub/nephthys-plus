@@ -14,7 +14,7 @@ Do this first. It has to be done by a Workspace Admin, otherwise the bot can't f
 4. Replace the `https://nephthys.hackclub.com/` URLs in the manifest with the domain you'll deploy on (for example `https://help.example.com/`), and update the `name`, `description`, and bot user's `display_name`
 5. Review the app's permissions and create it
 6. Click **OAuth & Permissions** in the sidebar and install the app to your workspace
-7. Copy the **Bot User OAuth Token** (`xoxb-...`) and **User OAuth Token** (`xoxp-...`) from that page, and the **Signing Secret** from **Basic Information**
+7. Copy the **Bot User OAuth Token** (`xoxb-...`) and **User OAuth Token** (`xoxp-...`) from that page, and the **Signing Secret** from **Basic Information**. The user token is [optional](configuration.md#user-token)
 
 You'll also need the IDs (`C...`) of the channels the bot uses: the help channel where people ask questions, the behind-the-scenes (BTS) channel for your helpers, and optionally a tickets channel (where a message for every open ticket is posted for helpers; if you don't set one, no ticket messages are posted and helpers work from the question threads) and a heartbeat channel for log messages. Your own Slack user ID (`U...`) is used as the maintainer, who gets pinged when the bot breaks.
 

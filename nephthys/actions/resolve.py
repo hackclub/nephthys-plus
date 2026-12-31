@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import re
 from collections import Counter
@@ -14,6 +15,7 @@ from nephthys.database.enums import TicketStatus
 from nephthys.database.tables import Ticket
 from nephthys.database.tables import User
 from nephthys.utils import kb_distill
+from nephthys.utils import prometheus
 from nephthys.utils.ai import decisions
 from nephthys.utils.decision_backend import get_decision_backend
 from nephthys.utils.delete_thread import add_thread_to_delete_queue
@@ -132,6 +134,18 @@ async def get_or_create_users(slack_ids: set[str]) -> list[User]:
             )
         users.append(user)
     return users
+
+
+_purges: set[asyncio.Task] = set()
+
+
+async def _purge_ticket_thread(ticket_ts: str):
+    channel = env.slack_ticket_channel
+    assert channel
+    if not await prometheus.delete_thread(
+        ticket_ts, channel, "Ticket resolved", env.prometheus_ticket_api_key
+    ):
+        await delete_message(channel_id=channel, message_ts=ticket_ts)
 
 
 async def resolve(
@@ -381,6 +395,11 @@ async def resolve(
         await add_thread_to_delete_queue(
             channel_id=env.slack_ticket_channel, thread_ts=tkt.ticket_ts
         )
+    elif env.slack_ticket_channel and env.prometheus_ticket_api_key:
+        # In the background, as the admin token queue is: a long thread is slow
+        task = asyncio.create_task(_purge_ticket_thread(tkt.ticket_ts))
+        _purges.add(task)
+        task.add_done_callback(_purges.discard)
     elif env.slack_ticket_channel:
         await delete_message(
             channel_id=env.slack_ticket_channel, message_ts=tkt.ticket_ts
