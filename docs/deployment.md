@@ -14,7 +14,7 @@ Do this first. It has to be done by a Workspace Admin, otherwise the bot can't f
 4. Replace the `https://nephthys.hackclub.com/` URLs in the manifest with the domain you'll deploy on (for example `https://help.example.com/`), and update the `name`, `description`, and bot user's `display_name`
 5. Review the app's permissions and create it
 6. Click **OAuth & Permissions** in the sidebar and install the app to your workspace
-7. Copy the **Bot User OAuth Token** (`xoxb-...`) and **User OAuth Token** (`xoxp-...`) from that page, and the **Signing Secret** from **Basic Information**
+7. Copy the **Bot User OAuth Token** (`xoxb-...`) from that page and the **Signing Secret** from **Basic Information**. The **User OAuth Token** (`xoxp-...`) is optional; see [Slack tokens and scopes](configuration.md#slack-tokens-and-scopes) for the features that still use it and the bot `files:read` scope needed for FAQ and attachment access without it
 
 You'll also need the IDs (`C...`) of the channels the bot uses: the help channel where people ask questions, the behind-the-scenes (BTS) channel for your helpers, and optionally a tickets channel (where a message for every open ticket is posted for helpers; if you don't set one, no ticket messages are posted and helpers work from the question threads) and a heartbeat channel for log messages. Your own Slack user ID (`U...`) is used as the maintainer, who gets pinged when the bot breaks.
 
@@ -27,7 +27,7 @@ You'll also need the IDs (`C...`) of the channels the bot uses: the help channel
    | --------- | ------------- |
    | App Name | Name for the app; the database is named `<app name>-db` |
    | Domain | The domain you used in the Slack manifest, e.g. `help.example.com`. Point its DNS at your Orchard cluster first |
-   | Slack Bot Token / User Token / Signing Secret | From step 1 |
+   | Slack Bot Token / User Token / Signing Secret | From step 1. User Token is optional |
    | BTS / Help Channel ID | Channel IDs, `C...` |
    | Ticket Channel ID | Optional. Leave empty to post no ticket messages |
    | Heartbeat Channel ID | Optional log channel |
@@ -47,7 +47,7 @@ The `local` backend (`DECISION_BACKEND=local`) runs two classifiers inside the a
 ## 3. Final prerequisites
 
 1. Invite the bot to the BTS and help channels, and to the tickets and heartbeat channels if you set them. Slack hides channels from a bot that isn't a member, and the bot won't start if it can't post to the heartbeat channel
-2. If you use a tickets channel, add the user who installed the Slack app (probably you!) to it
+2. If you use a tickets channel and configure a user token for whole-thread cleanup, add that token's user to it
 3. Make sure your domain's DNS record exists
 4. You can also set a profile picture for the bot in the Slack app settings
 

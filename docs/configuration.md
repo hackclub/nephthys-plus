@@ -16,7 +16,7 @@ These should always be configured.
 | -------- | --------- | ----------- | ------- |
 | `ENVIRONMENT` | Required | Set to `production` for production or staging deployments | `development` |
 | `PORT` | Optional | HTTP server port | `3000` |
-| `SLACK_USER_TOKEN` | Required | Slack bot user token | _N/A_ |
+| `SLACK_USER_TOKEN` | Optional | Slack user token. FAQ canvas access, attachment downloads, ask-ai reads and queued thread cleanup prefer it when present, otherwise use `SLACK_BOT_TOKEN`. Workspace-admin features and button-based Slack search are unavailable without it | _Unset_ |
 | `SLACK_BOT_TOKEN` | Required | Slack bot bot token | _N/A_ |
 | `SLACK_SIGNING_SECRET` | Required | Slack bot signing secret | _N/A_ |
 | `SLACK_MAINTAINER_ID` | Required | Slack user ID to ping on certain exceptions | _N/A_ |
@@ -39,6 +39,34 @@ These should always be configured.
 | `KB_DISTILL` | Optional | Propose what resolved tickets taught to the knowledge base, for helpers to review. Needs the `ingest` grant and an AI key | `true` |
 | `KB_SUGGEST` | Optional | Match new tickets against the knowledge base. `false` matches against the FAQ canvas only, while the knowledge base keeps running for other clients | `true` |
 | `AI_DISTILL_MODEL` | Optional | The model that turns a resolved thread into a question and answer | `anthropic/claude-haiku-5.5` |
+
+### Slack tokens and scopes
+
+For a deployment without `SLACK_USER_TOKEN`, add **`files:read` to the bot scopes** in Slack's app settings and reinstall the app to grant it. The checked-in `manifest.yml` currently has `files:read` only under user scopes; its scopes are not changed automatically. The bot needs access to the FAQ canvas and attached files, including membership in the channels where they are shared. A scope alone does not grant access to private content. Failed FAQ refreshes keep the last successful copy; inaccessible attachments are skipped.
+
+For ask-ai's bot fallback, also add bot **`bookmarks:read`** for its bookmark tool. Its other reads use the existing bot `channels:read`, `channels:history` and `users:read` scopes, plus `files:read` for canvases. Private channels and canvases remain excluded from ask-ai tool results even if the selected token can access them. An app-level `xapp-` token does not replace these bot permissions.
+
+Button-based Slack message search still requires the user token. Bot `search:read.public` alone cannot enable it: Slack also requires an `action_token` from an eligible message event, which the current button flow does not supply. Without a user token, the search tool returns an explicit unavailable result, and ask-ai can use the ticket, FAQ, web pages and other accessible resources. No bot search scope is required for this fallback.
+
+With Prometheus already configured, no moderation setup changes or new moderation scopes are needed. The queued cleanup utility's bot fallback can delete only messages posted by that bot. Slack permission failures are logged and are not retried as though more bot scopes could grant permission to delete other people's messages. Ticket resolution already uses bot-only root-message cleanup instead of queued whole-thread cleanup when no workspace-admin user token is available.
+
+The remaining deployment user-token consumers determine which user scopes to keep:
+
+| User scope | Keep when |
+| ---------- | --------- |
+| `files:read` | Keeping a user token for FAQ canvas access, attachment downloads or ask-ai canvases. A configured user token takes precedence over the bot token, so it still needs this scope even after adding bot `files:read` |
+| `bookmarks:read` | Keeping a user token for ask-ai's channel bookmark tool |
+| `search:read.public` | Keeping ask-ai's public Slack search (`assistant.search.context`) |
+| `chat:write` | Keeping user-token queued cleanup or the workspace-admin moderation fallback. Prometheus does not use this scope |
+| `channels:read` | Keeping a user token for ask-ai's public-channel checks |
+| `channels:history` | Keeping a user token for ask-ai's public-thread reads or queued cleanup in a public ticket channel |
+| `groups:history` | Keeping user-token queued cleanup in a private ticket channel |
+
+The first four user scopes are in the current manifest. The last three are conditional additions for the optional user-token features above, not requirements for bot-only FAQ and attachment access. User `users:read` is not needed by these consumers: user lookups, including the workspace-admin check, use the bot token and its existing `users:read` scope.
+
+If removing the deployment user token, the main app's `bookmarks:read`, `chat:write`, `files:read` and `search:read.public` user scopes can be removed, subject to helper OAuth's grant below. Ask-ai can stay enabled with bot reads, but loses workspace-wide Slack message search. No other bot scope removal is required for this change. Set `AI_HELP_MIN_TICKETS=-1` only if you no longer want to offer ask-ai at all. This does not change helper OAuth: retain its separate `chat:write` grant, including on the same Slack app if it also serves helper OAuth.
+
+See Slack's [`files.info`](https://docs.slack.dev/reference/methods/files.info/), [`chat.delete`](https://docs.slack.dev/reference/methods/chat.delete/), [`conversations.replies`](https://docs.slack.dev/reference/methods/conversations.replies/) and [`assistant.search.context`](https://docs.slack.dev/reference/methods/assistant.search.context/) permission requirements. A user token can delete only messages that its user is allowed to delete in Slack; a bot token cannot delete other people's messages.
 
 ## Custom program text
 
@@ -98,7 +126,7 @@ You can configure which models are used for different AI tasks.
 
 ### Attached files
 
-When a question has images, PDFs or text files attached, they are sent to `AI_TITLE_MODEL` along with the message when it writes the ticket title, so that model must accept file input. All of them are sent: images up to 5 MB each, PDFs up to 10 MB each and text files, up to 20 MB in total per message. Other file types are ignored. Category tagging and FAQ matching only see the message text. Files are downloaded with `SLACK_USER_TOKEN`, which needs the `files:read` user scope. As with other AI features, the files are sent to your AI provider, so it must not train on your prompts.
+When a question has images, PDFs or text files attached, they are sent to `AI_TITLE_MODEL` along with the message when it writes the ticket title, so that model must accept file input. All of them are sent: images up to 5 MB each, PDFs up to 10 MB each and text files, up to 20 MB in total per message. Other file types are ignored. Category tagging and FAQ matching only see the message text. Files are downloaded with `SLACK_USER_TOKEN` when present, otherwise `SLACK_BOT_TOKEN`; the selected token needs `files:read` and access to the file. As with other AI features, the files are sent to your AI provider, so it must not train on your prompts.
 
 ### Identity verification (IDV) and FAQ matching
 
@@ -110,7 +138,7 @@ The welcome message in a new question's thread ends with a line like "typical wa
 
 ### "BETA ask ai" button
 
-By default new tickets from users with at least 4 past tickets get this button. With `SHARP=true` it is off by default, since FAQ suggestions from the [knowledge base](knowledge.md) replace it. When it is on, new tickets from users with at least that many past tickets then get a **BETA ask ai** button. Clicking it makes the bot search public Slack messages, channel bookmarks, canvases and web pages, then reply in the thread with a cited answer (searching and reading bookmarks, canvases and files uses `SLACK_USER_TOKEN`, which needs the `search:read.public`, `bookmarks:read`, `files:read`, `channels:read` and `users:read` user scopes) and a "may be inaccurate" disclaimer. Helpers still follow up as normal.
+By default new tickets from users with at least 4 past tickets get this button. With `SHARP=true` it is off by default, since FAQ suggestions from the [knowledge base](knowledge.md) replace it. When it is on, new tickets from users with at least that many past tickets then get a **BETA ask ai** button. Clicking it lets the bot use the ticket, FAQ, channel bookmarks, canvases and web pages, then reply in the thread with a cited answer and a "may be inaccurate" disclaimer. Reads and canvas download headers prefer `SLACK_USER_TOKEN` when present, otherwise `SLACK_BOT_TOKEN`, subject to the selected token's access. With a user token, it can also search public Slack messages using `search:read.public`. Without one, button-based Slack search is unavailable; adding bot search scopes alone does not enable it. See [Slack tokens and scopes](#slack-tokens-and-scopes) for required permissions. User lookups use the bot's `users:read`. Helpers still follow up as normal.
 
 | Variable | Required? | Description | Default |
 | -------- | --------- | ----------- | ------- |

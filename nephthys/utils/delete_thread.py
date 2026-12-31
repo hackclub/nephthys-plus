@@ -15,7 +15,7 @@ async def process_queue():
     """
     Continuously processes messages from the delete_queue.
     Retrieves a message (channel_id, message_ts) and attempts to delete it using Slack API.
-    Uses a user token to delete messages, thus requiring a user token with workspace admin.
+    Prefers the user token when present; the bot fallback can only delete its own messages.
     Handles rate limiting by retrying after the specified delay.
     Logs errors for other Slack API failures.
     """
@@ -26,7 +26,7 @@ async def process_queue():
                 channel=channel_id,
                 ts=message_ts,
                 as_user=True,
-                token=env.slack_user_token,
+                token=env.slack_user_token or env.slack_bot_token,
             )
             logging.info(
                 f"Successfully deleted message {message_ts} in channel {channel_id}."
@@ -39,6 +39,17 @@ async def process_queue():
             elif e.response and e.response["error"] == "message_not_found":
                 logging.info(
                     f"Message {message_ts} in channel {channel_id} not found. It might have been already deleted."
+                )
+            elif (
+                not env.slack_user_token
+                and e.response
+                and e.response["error"] in ("cant_delete_message", "no_permission")
+            ):
+                logging.error(
+                    f"Cannot delete message {message_ts} in channel {channel_id}: "
+                    "SLACK_USER_TOKEN is not configured and the bot token can only "
+                    "delete its own messages. Additional bot scopes do not allow "
+                    "deleting other people's messages."
                 )
             else:
                 logging.error(
@@ -80,7 +91,11 @@ async def add_thread_to_delete_queue(channel_id: str, thread_ts: str):
         )
         return
     await delete_queue.put((channel_id, thread_ts))
-    messages = await client.conversations_replies(channel=channel_id, ts=thread_ts)
+    messages = await client.conversations_replies(
+        channel=channel_id,
+        ts=thread_ts,
+        token=env.slack_user_token or env.slack_bot_token,
+    )
     msgs = messages.get("messages", [])
     if not msgs:
         return

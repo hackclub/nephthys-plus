@@ -32,13 +32,14 @@ def _size_limit(mimetype: str) -> int | None:
 
 
 async def _download(file: dict[str, Any], limit: int) -> bytes | None:
-    """Download a Slack file. The bot token has no files:read, so this uses the user token."""
+    """Download a Slack file with the user token if present, otherwise the bot token."""
     url = file.get("url_private_download") or file.get("url_private")
     if not url:
         return None
+    token = env.slack_user_token or env.slack_bot_token
     async with env.session.get(
         url,
-        headers={"Authorization": f"Bearer {env.slack_user_token}"},
+        headers={"Authorization": f"Bearer {token}"},
         timeout=ClientTimeout(total=20),
     ) as res:
         # A bad token gets a 200 login page instead of the file

@@ -92,7 +92,7 @@ def get_base_url() -> str:
 class Environment:
     def __init__(self):
         self.slack_bot_token = os.environ.get("SLACK_BOT_TOKEN", "unset")
-        self.slack_user_token = os.environ.get("SLACK_USER_TOKEN", "unset")
+        self.slack_user_token = os.environ.get("SLACK_USER_TOKEN") or None
         self.slack_signing_secret = os.environ.get("SLACK_SIGNING_SECRET", "unset")
         self.slack_app_token = os.environ.get("SLACK_APP_TOKEN")
 
@@ -320,6 +320,8 @@ class Environment:
 
     async def workspace_admin_available(self) -> bool:
         """Check if the provided user token has workspace admin privileges."""
+        if not self.slack_user_token:
+            return False
         if self._workspace_admin_available != "unchecked":
             return self._workspace_admin_available
         user_token_identity = await self.slack_client.auth_test(

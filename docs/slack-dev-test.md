@@ -12,8 +12,10 @@ workspace you own, using socket mode, so nothing needs a public URL.
 3. **Basic Information → App-Level Tokens → Generate**, with the
    `connections:write` scope. That's `SLACK_APP_TOKEN` (`xapp-…`).
 4. **Install to Workspace**. Then **OAuth & Permissions** has the bot token
-   (`xoxb-…`) and the user token (`xoxp-…`). The signing secret is under
-   **Basic Information**.
+   (`xoxb-…`) and the optional user token (`xoxp-…`). The signing secret is under
+   **Basic Information**. For testing without the user token, see
+   [Slack tokens and scopes](configuration.md#slack-tokens-and-scopes), including
+   the bot `files:read` scope needed for FAQ and attachment access.
 5. Make two channels, say `#help` and `#bts`, and invite the app to both
    (`/invite @nephthys plus dev`). Join `#bts` yourself: being in it is what
    makes you a helper.
