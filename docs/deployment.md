@@ -55,6 +55,8 @@ The `local` backend (`DECISION_BACKEND=local`) runs two classifiers inside the a
 
 A message should show up in the heartbeat channel, and the bot should respond to messages in the help channel. If it doesn't, check the app's logs in Orchard and make sure the request URLs in the Slack app (**Event Subscriptions** and **Interactivity & Shortcuts**) match your domain and end in `/slack/events`.
 
+The logs also report startup problems: the bot won't start if Slack rejects either token, and it logs an error for a channel it isn't in or a rejected AI key.
+
 ## Optional settings
 
 All of these are template parameters, and map to the environment variables in [configuration.md](configuration.md). To change one later, edit the parameter and redeploy (or edit the environment variable on the app).

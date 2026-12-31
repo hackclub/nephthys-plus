@@ -27,6 +27,7 @@ from nephthys.utils.logging import setup_otel_logging
 from nephthys.utils.logging import SlackHandler
 from nephthys.utils.nps import update_nps_anchor
 from nephthys.utils.slack import app as slack_app
+from nephthys.utils.startup_checks import run_startup_checks
 from piccolo_conf import DB
 
 load_dotenv()
@@ -63,6 +64,8 @@ def _kb_lifespan():
 
 @contextlib.asynccontextmanager
 async def main(_app: Starlette):
+    # Before the heartbeat, which fails if the bot can't post to that channel
+    await run_startup_checks()
     await send_heartbeat(":heidi-wave: Bot is online!")
 
     async with ClientSession() as session, _kb_lifespan():
